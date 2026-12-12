@@ -291,6 +291,12 @@ h2 {
   letter-spacing: 0.015em;
 }
 
+.home-brand span {
+  display: inline-block;
+  line-height: 1.35;
+  padding-bottom: 0.06em;
+}
+
 .home-brand svg {
   width: 25px;
   fill: none;
@@ -362,7 +368,10 @@ h2 {
 }
 
 .github-link svg {
-  width: 21px;
+  display: block;
+  width: 24px;
+  height: 24px;
+  overflow: visible;
   fill: currentColor;
 }
 
@@ -429,8 +438,9 @@ h2 {
   color: transparent;
   font-size: clamp(4.5rem, 10vw, 7.6rem);
   font-weight: 750;
-  line-height: 0.98;
+  line-height: 1.08;
   letter-spacing: -0.075em;
+  padding-bottom: 0.08em;
   -webkit-background-clip: text;
 }
 
@@ -770,7 +780,14 @@ h2 {
 }
 
 .home-footer a span {
+  display: inline-block;
+  min-width: 1em;
+  margin-left: 0.12em;
+  padding: 0 0.08em 0.08em;
   color: var(--home-turquoise);
+  line-height: 1.2;
+  text-align: center;
+  vertical-align: middle;
 }
 
 .projects-main {
@@ -794,8 +811,9 @@ h2 {
   background-clip: text;
   color: transparent;
   font-size: clamp(3.2rem, 7vw, 5.6rem);
-  line-height: 1.05;
+  line-height: 1.15;
   letter-spacing: -0.055em;
+  padding-bottom: 0.08em;
   -webkit-background-clip: text;
 }
 
