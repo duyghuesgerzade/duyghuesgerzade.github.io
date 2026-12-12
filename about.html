@@ -49,7 +49,7 @@
         <div class="location-tag" data-location-tag><span></span><b data-location-name>DETECTIVE HEADQUARTERS</b></div>
         <div class="world-message" data-world-message role="status" aria-live="polite"></div>
         <div class="interaction-prompt" data-interaction-prompt hidden>
-          <kbd>E</kbd><span>INTERACT</span><b data-interaction-name></b>
+          <span>PRESS</span><kbd>E</kbd><span>TO DISCOVER</span><b data-interaction-name></b>
         </div>
 
         <section class="story-screen journey-screen" data-journey-screen aria-labelledby="journey-title">
@@ -81,21 +81,6 @@
           <ol class="notebook-list" data-notebook-list></ol>
         </aside>
 
-        <section class="puzzle-panel" data-puzzle-panel hidden aria-labelledby="puzzle-title">
-          <form class="puzzle-card" data-code-form>
-            <button class="panel-close" type="button" data-puzzle-close aria-label="Close security panel">×</button>
-            <p class="story-kicker"><span></span> ARCHIVE SECURITY</p>
-            <h2 id="puzzle-title">Unlock the hidden passage</h2>
-            <p>Enter the three digits before the decimal point on Duyghu's DİM score.</p>
-            <label for="archive-code">ACCESS CODE</label>
-            <div class="code-entry">
-              <input id="archive-code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-describedby="code-feedback">
-              <button class="adventure-button" type="submit">UNLOCK</button>
-            </div>
-            <p class="code-feedback" id="code-feedback" data-code-feedback aria-live="polite"></p>
-          </form>
-        </section>
-
         <section class="solved-screen" data-solved-screen aria-labelledby="solved-title" hidden>
           <div class="solved-card">
             <p class="story-kicker"><span></span> INVESTIGATION COMPLETE</p>
@@ -112,17 +97,20 @@
 
         <div class="mobile-controls" data-mobile-controls aria-label="Touch controls" hidden>
           <div class="movement-pad">
-            <button type="button" data-move="forward" aria-label="Move forward">↑</button>
-            <button type="button" data-move="left" aria-label="Move left">←</button>
-            <button type="button" data-move="back" aria-label="Move back">↓</button>
-            <button type="button" data-move="right" aria-label="Move right">→</button>
+            <button type="button" data-move="forward" aria-label="Move up"><span class="control-arrow" aria-hidden="true">↑</span><span class="control-label">UP</span></button>
+            <button type="button" data-move="left" aria-label="Move left"><span class="control-arrow" aria-hidden="true">←</span><span class="control-label">LEFT</span></button>
+            <button type="button" data-move="back" aria-label="Move down"><span class="control-arrow" aria-hidden="true">↓</span><span class="control-label">DOWN</span></button>
+            <button type="button" data-move="right" aria-label="Move right"><span class="control-arrow" aria-hidden="true">→</span><span class="control-label">RIGHT</span></button>
           </div>
-          <button class="touch-interact" type="button" data-touch-interact>INTERACT <kbd>E</kbd></button>
+          <div class="mobile-actions">
+            <button class="touch-interact touch-jump" type="button" data-jump>JUMP <kbd>SPACE</kbd></button>
+            <button class="touch-interact" type="button" data-touch-interact>INTERACT <kbd>E</kbd></button>
+          </div>
         </div>
       </div>
 
       <div class="adventure-footer">
-        <p>WASD / ARROWS <span>MOVE</span><i></i> E <span>INTERACT</span><i></i> EXPLORE EVERY ROOM</p>
+        <p>WASD / ARROWS <span>MOVE</span><i></i> SPACE <span>JUMP</span><i></i> E <span>INTERACT</span></p>
         <p data-game-state>CASE STATUS: <span>AWAITING INVESTIGATOR</span></p>
       </div>
     </section>

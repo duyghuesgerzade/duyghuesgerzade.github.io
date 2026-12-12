@@ -271,12 +271,15 @@
 .interaction-prompt {
   position: absolute;
   z-index: 5;
-  bottom: 1.1rem;
+  bottom: 8.7rem;
   left: 50%;
   min-height: 43px;
+  max-width: min(calc(100% - 1rem), 650px);
   padding: 0.4rem 0.8rem 0.4rem 0.45rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.6rem;
   border: 1px solid rgba(0, 229, 212, 0.65);
   border-radius: 0.45rem;
@@ -287,7 +290,7 @@
   letter-spacing: 0.09em;
   pointer-events: none;
   transform: translateX(-50%);
-  white-space: nowrap;
+  text-align: center;
   backdrop-filter: blur(8px);
 }
 
@@ -331,7 +334,6 @@
 .story-screen[hidden],
 .solved-screen[hidden],
 .notebook-panel[hidden],
-.puzzle-panel[hidden],
 .mobile-controls[hidden],
 .world-error[hidden] {
   display: none;
@@ -631,7 +633,6 @@
   color: rgba(184, 204, 218, 0.45);
 }
 
-.puzzle-panel,
 .solved-screen {
   position: absolute;
   z-index: 10;
@@ -643,11 +644,6 @@
   backdrop-filter: blur(5px);
 }
 
-.puzzle-panel[hidden] {
-  display: none;
-}
-
-.puzzle-card,
 .solved-card {
   position: relative;
   width: min(100%, 500px);
@@ -657,64 +653,6 @@
   background: linear-gradient(145deg, #0b243b, #06182b);
   box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5), 0 0 25px rgba(0, 229, 212, 0.12);
   animation: panel-arrive 280ms ease-out both;
-}
-
-.panel-close {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-}
-
-.puzzle-card h2 {
-  max-width: calc(100% - 2.2rem);
-  margin: 0;
-  color: var(--voxel-white);
-  font-size: clamp(1.35rem, 3vw, 1.8rem);
-}
-
-.puzzle-card > p:not(.story-kicker):not(.code-feedback) {
-  margin: 0.8rem 0 1.1rem;
-  color: var(--voxel-muted);
-  font-size: 0.88rem;
-  line-height: 1.65;
-}
-
-.puzzle-card label {
-  display: block;
-  margin-bottom: 0.4rem;
-  color: var(--voxel-cyan);
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.code-entry {
-  display: flex;
-  gap: 0.65rem;
-}
-
-.code-entry input {
-  width: 115px;
-  min-height: 48px;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid rgba(53, 220, 235, 0.5);
-  border-radius: 0.4rem;
-  background: #06182b;
-  color: var(--voxel-turquoise);
-  font: 800 1.2rem "Segoe UI", Arial, sans-serif;
-  letter-spacing: 0.35em;
-  text-align: center;
-}
-
-.code-entry .adventure-button {
-  min-height: 48px;
-}
-
-.code-feedback {
-  min-height: 1.2em;
-  margin: 0.75rem 0 0;
-  color: var(--voxel-cyan);
-  font-size: 0.79rem;
 }
 
 .solved-screen {
@@ -746,9 +684,7 @@
   right: 0.8rem;
   bottom: 0.8rem;
   left: 0.8rem;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  display: block;
   pointer-events: none;
 }
 
@@ -758,9 +694,20 @@
 
 .movement-pad {
   display: grid;
-  grid-template-columns: repeat(3, 42px);
-  grid-template-rows: repeat(2, 40px);
-  gap: 3px;
+  grid-template-columns: repeat(3, 64px);
+  grid-template-rows: repeat(2, 58px);
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.mobile-actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 0.45rem;
   pointer-events: auto;
 }
 
@@ -777,7 +724,27 @@
 }
 
 .movement-pad button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.08rem;
+  border-color: rgba(53, 220, 235, 0.78);
+  background: linear-gradient(145deg, rgba(16, 50, 78, 0.96), rgba(6, 24, 43, 0.94));
   font: 700 1.1rem "Segoe UI", Arial, sans-serif;
+}
+
+.control-arrow {
+  color: var(--voxel-turquoise);
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.control-label {
+  color: var(--voxel-white);
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
 }
 
 .movement-pad button:nth-child(1) { grid-column: 2; grid-row: 1; }
@@ -798,6 +765,33 @@
   margin-left: 0.25rem;
   color: var(--voxel-white);
   font-size: 0.65rem;
+}
+
+.touch-jump {
+  min-width: 118px;
+  min-height: 58px;
+  border-color: rgba(0, 229, 212, 0.9);
+  background: linear-gradient(135deg, rgba(0, 229, 212, 0.94), rgba(53, 220, 235, 0.88));
+  box-shadow: 0 0 20px rgba(0, 229, 212, 0.28);
+  color: var(--voxel-navy);
+  font-size: 0.78rem;
+}
+
+.movement-pad button:active,
+.touch-interact:active {
+  border-color: var(--voxel-white);
+  filter: brightness(1.2);
+  transform: translateY(1px);
+}
+
+.movement-pad button:focus-visible,
+.touch-interact:focus-visible {
+  outline: 2px solid var(--voxel-white);
+  outline-offset: 2px;
+}
+
+.touch-jump kbd {
+  color: var(--voxel-navy);
 }
 
 .world-error {
@@ -1029,7 +1023,7 @@
   }
 
   .interaction-prompt {
-    bottom: 1rem;
+    bottom: 8.7rem;
     gap: 0.4rem;
     font-size: 0.58rem;
   }
@@ -1045,8 +1039,16 @@
   }
 
   .movement-pad {
-    grid-template-columns: repeat(3, 37px);
-    grid-template-rows: repeat(2, 36px);
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(2, 50px);
+  }
+
+  .control-label {
+    font-size: 0.48rem;
+  }
+
+  .touch-jump {
+    min-width: 108px;
   }
 }
 

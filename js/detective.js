@@ -15,7 +15,6 @@
   const notebook = element("[data-notebook]");
   const notebookToggle = element("[data-notebook-toggle]");
   const mobileControls = element("[data-mobile-controls]");
-  const puzzlePanel = element("[data-puzzle-panel]");
   const worldMessage = element("[data-world-message]");
   const interactionPrompt = element("[data-interaction-prompt]");
   const gameState = element("[data-game-state] span");
@@ -63,6 +62,13 @@
     aqua: 0x00e5d4,
     light: 0xb8ccda,
     white: 0xf4faff,
+    purple: 0x8c6bdb,
+    lavender: 0xc3b0ff,
+    green: 0x43c98b,
+    emerald: 0x176b62,
+    gold: 0xffc857,
+    coral: 0xff7c85,
+    pink: 0xff78b8,
     hair: 0x51382f,
     hairLight: 0x704b39,
     skin: 0xb8ccda
@@ -87,7 +93,7 @@
   scene.background = new THREE.Color(colors.navy);
   scene.fog = new THREE.Fog(colors.navy, 34, 78);
 
-  const camera = new THREE.PerspectiveCamera(59, 1, 0.1, 120);
+  const camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.1, 140);
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
@@ -106,19 +112,15 @@
   const geometryCache = new Map();
   const materialCache = new Map();
   const colliders = [];
-  const doors = [];
   const interactables = [];
   const clueMarkers = new Map();
   const particles = [];
   const foundClues = new Set();
   const heldKeys = new Set();
   const playerPosition = new THREE.Vector3(0, 0, 7.4);
-  const cameraTarget = new THREE.Vector3();
-  const desiredCameraPosition = new THREE.Vector3();
   const matrixHelper = new THREE.Object3D();
   const bounds = { minX: -17.25, maxX: 17.25, minZ: -22.25, maxZ: 11.25 };
   const clock = new THREE.Clock();
-  const playerRadius = 0.34;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let player;
   let parts;
@@ -126,23 +128,17 @@
   let gameStarted = false;
   let notebookOpen = false;
   let gamePhase = "journey";
-  let hasAccessKey = false;
-  let hasUnlockedPassage = false;
-  let chestOpened = false;
-  let keyRevealed = false;
   let elapsed = 0;
   let actionTime = 1;
   let messageTimeout;
-  let chestLid;
-  let keyModel;
-  let keyBeacon;
+  let jumpHeight = 0;
+  let jumpVelocity = 0;
   let musicEnabled = true;
   let audioContext;
   let masterGain;
   let musicTimer;
   let musicStep = 0;
   let ambientVoices = [];
-  let chestLight;
 
   const getGeometry = (width, height, depth) => {
     const key = `${width}|${height}|${depth}`;
@@ -179,7 +175,7 @@
     mesh.castShadow = options.castShadow !== false;
     mesh.receiveShadow = options.receiveShadow !== false;
     (options.parent || scene).add(mesh);
-    if (options.collide) {
+    if (options.blocking) {
       colliders.push({ x, z, halfX: width / 2, halfZ: depth / 2 });
     }
     return mesh;
@@ -190,6 +186,47 @@
     light.position.set(x, y, z);
     scene.add(light);
     return light;
+  };
+
+  const cylinder = (x, y, z, radiusTop, radiusBottom, height, color, segments = 8) => {
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments),
+      getMaterial(color, { metalness: 0.42, roughness: 0.38 })
+    );
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  };
+
+  const textPanel = (x, y, z, width, height, lines, color = "#F4FAFF") => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      return;
+    }
+    context.fillStyle = color;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = "700 64px Segoe UI, Arial, sans-serif";
+    context.fillText(lines[0], 256, lines.length > 1 ? 92 : 128, 480);
+    if (lines[1]) {
+      context.font = "600 38px Segoe UI, Arial, sans-serif";
+      context.fillText(lines[1], 256, 174, 480);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide })
+    );
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = Math.PI;
+    scene.add(mesh);
+    return mesh;
   };
 
   const floor = (centerX, centerZ, width, depth, baseColor, accentColor) => {
@@ -220,7 +257,7 @@
   const wallX = (x, startZ, endZ) => {
     const length = endZ - startZ;
     const center = (startZ + endZ) / 2;
-    block(x, 2.45, center, 0.72, 4.9, length, colors.deep, { collide: true });
+    block(x, 2.45, center, 0.72, 4.9, length, colors.deep, { blocking: true });
     block(x, 4.95, center, 0.82, 0.18, length, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.08 });
     block(x, 0.2, center, 0.78, 0.4, length, colors.blue, { emissive: colors.aqua, emissiveIntensity: 0.025 });
   };
@@ -228,30 +265,30 @@
   const wallZ = (z, startX, endX) => {
     const length = endX - startX;
     const center = (startX + endX) / 2;
-    block(center, 2.45, z, length, 4.9, 0.72, colors.deep, { collide: true });
+    block(center, 2.45, z, length, 4.9, 0.72, colors.deep, { blocking: true });
     block(center, 4.95, z, length, 0.18, 0.82, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.08 });
     block(center, 0.2, z, length, 0.4, 0.78, colors.blue, { emissive: colors.aqua, emissiveIntensity: 0.025 });
   };
 
   const addPillar = (x, z) => {
-    block(x, 2.4, z, 0.8, 4.8, 0.8, colors.deep, { collide: true });
+    block(x, 2.4, z, 0.8, 4.8, 0.8, colors.deep);
     block(x, 4.65, z, 0.9, 0.22, 0.9, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.12 });
     block(x, 0.32, z, 0.88, 0.22, 0.88, colors.blue, { emissive: colors.aqua, emissiveIntensity: 0.08 });
   };
 
   const addDesk = (x, z, width, depth, tint = colors.mid) => {
-    block(x, 0.83, z, width, 0.24, depth, tint, { collide: true, emissive: colors.cyan, emissiveIntensity: 0.025 });
-    block(x - width * 0.38, 0.38, z, 0.18, 0.72, depth * 0.8, colors.deep, { collide: true });
-    block(x + width * 0.38, 0.38, z, 0.18, 0.72, depth * 0.8, colors.deep, { collide: true });
-    block(x, 0.46, z, width * 0.45, 0.12, depth * 0.7, colors.blue, { collide: true });
+    block(x, 0.83, z, width, 0.24, depth, tint, { emissive: colors.cyan, emissiveIntensity: 0.025 });
+    block(x - width * 0.38, 0.38, z, 0.18, 0.72, depth * 0.8, colors.deep);
+    block(x + width * 0.38, 0.38, z, 0.18, 0.72, depth * 0.8, colors.deep);
+    block(x, 0.46, z, width * 0.45, 0.12, depth * 0.7, colors.blue);
   };
 
   const addShelf = (x, z, width, height) => {
-    block(x, height / 2, z, width, height, 0.62, colors.deep, { collide: true });
+    block(x, height / 2, z, width, height, 0.62, colors.deep);
     for (let y = 0.55; y < height; y += 0.94) {
-      block(x, y, z - 0.36, width + 0.14, 0.14, 0.82, colors.mid, { collide: true });
+      block(x, y, z - 0.36, width + 0.14, 0.14, 0.82, colors.mid);
     }
-    const bookColors = [colors.cyan, colors.aqua, colors.light, colors.mid, 0x1a5974];
+    const bookColors = [colors.cyan, colors.purple, colors.gold, colors.green, colors.coral];
     for (let row = 0; row < 3; row += 1) {
       for (let index = 0; index < 5; index += 1) {
         block(
@@ -305,11 +342,10 @@
     block(x + 0.09, y + 0.1, z - 0.02, 0.025, 0.13, 0.52, colors.aqua);
   };
 
-  const createDoor = (id, x, z, orientation, width, label, locked = false) => {
+  const createDoor = (x, z, orientation, width) => {
     const group = new THREE.Group();
     const height = 3.9;
     const thickness = 0.42;
-    let collision;
     let panel;
     if (orientation === "x") {
       group.position.set(x, 0, z - width / 2);
@@ -329,7 +365,6 @@
         emissive: colors.aqua,
         emissiveIntensity: 0.35
       });
-      collision = { x, z, halfX: thickness / 2, halfZ: width / 2 };
     } else {
       group.position.set(x - width / 2, 0, z);
       panel = new THREE.Mesh(
@@ -348,12 +383,11 @@
         emissive: colors.aqua,
         emissiveIntensity: 0.4
       });
-      collision = { x, z, halfX: width / 2, halfZ: thickness / 2 };
     }
     const plate = new THREE.Mesh(
       getGeometry(0.34, 0.52, 0.12),
-      getMaterial(locked ? colors.navy : colors.aqua, {
-        emissive: locked ? colors.cyan : colors.aqua,
+      getMaterial(colors.aqua, {
+        emissive: colors.aqua,
         emissiveIntensity: 0.62
       })
     );
@@ -364,225 +398,210 @@
     }
     group.add(plate);
     scene.add(group);
-    const door = {
-      id,
-      label,
-      x,
-      z,
-      group,
-      collision,
-      orientation,
-      open: false,
-      locked,
-      plate,
-      angle: orientation === "x" ? -Math.PI * 0.48 : Math.PI * 0.48,
-      setLocked(value) {
-        this.locked = value;
-        this.plate.material.color.setHex(value ? colors.navy : colors.aqua);
-        this.plate.material.emissive.setHex(value ? colors.cyan : colors.aqua);
-      }
-    };
-    doors.push(door);
-    return door;
-  };
-
-  const addDoorInteraction = (door) => {
-    addInteractable(
-      door.id,
-      door.open ? `Close ${door.label}` : `Open ${door.label}`,
-      door.x,
-      door.z,
-      () => {
-        if (door.id === "archive-door" && !hasUnlockedPassage) {
-          showMessage("The archive passage is sealed. Find its hidden crystal and examine the DİM record.");
-          return;
-        }
-        if (door.locked) {
-          showMessage("The door is locked.");
-          return;
-        }
-        door.open = !door.open;
-        playEffect("door");
-        animateInteraction();
-        showMessage(`${door.label} ${door.open ? "opened" : "closed"}.`);
-        if (door.id === "archive-door") {
-          gameState.textContent = door.open ? "SECRET PASSAGE OPEN" : "SECRET PASSAGE";
-        }
-      },
-      {
-        dynamicLabel: () => (door.id === "archive-door" && !hasUnlockedPassage
-          ? "Examine the sealed secret passage"
-          : `${door.open ? "Close" : "Open"} ${door.label}`)
-      }
-    );
+    group.rotation.y = orientation === "x" ? -Math.PI * 0.48 : Math.PI * 0.48;
   };
 
   const buildLibrary = () => {
     addShelf(-15, -9.4, 4.2, 3.6);
     addShelf(-9.5, -9.4, 3.8, 3.6);
     addShelf(-17, 7.6, 2.5, 3.1);
-    block(-12.2, 0.36, -4.7, 0.9, 0.72, 0.75, colors.deep, { collide: true });
-    addBook(-12.2, 0.92, -4.7);
-    const schoolMarker = marker("school", -12.2, 1.2, -4.7);
-    addInteractable("school", "Examine the school book", -12.2, -4.7, () => collectClue("school"), {
+    addDesk(-12.2, -4.7, 2.15, 1.2, colors.purple);
+    addBook(-12.48, 1.01, -4.7, colors.coral);
+    addBook(-11.98, 1.2, -4.73, colors.green);
+    block(-12.85, 0.98, -4.64, 0.42, 0.08, 0.55, colors.lavender);
+    block(-12.85, 1.03, -4.64, 0.32, 0.025, 0.43, colors.light);
+    [colors.gold, colors.pink, colors.green].forEach((color, index) => {
+      const pencil = block(-11.72 + index * 0.15, 1.18, -4.53, 0.09, 0.52, 0.09, color);
+      pencil.rotation.z = (index - 1) * 0.08;
+      block(-11.72 + index * 0.15, 1.46, -4.53, 0.09, 0.08, 0.09, colors.light);
+    });
+
+    block(-15.3, 2.15, -6.02, 2.15, 1.55, 0.16, colors.purple);
+    block(-15.3, 2.15, -6.12, 1.91, 1.31, 0.08, colors.emerald);
+    const seven = block(-15.3, 1.87, -6.18, 0.12, 0.58, 0.07, colors.cyan);
+    seven.rotation.z = 0.55;
+    textPanel(-15.3, 2.62, -6.18, 1.72, 0.3, ["SCHOOL NO. 7"]);
+
+    const schoolMarker = marker("school", -12.2, 1.55, -4.7, colors.pink);
+    addInteractable("school", "School books and notebooks", -12.2, -3.2, () => collectClue("school"), {
       marker: schoolMarker,
-      dynamicLabel: () => (foundClues.has("school") ? null : "Examine the school book")
+      dynamicLabel: () => (foundClues.has("school") ? null : "School books and notebooks")
     });
 
     addDesk(-12.8, 2, 3.8, 1.8);
     block(-12.8, 1.06, 2, 0.34, 0.25, 0.32, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.25 });
-    block(-17.2, 0.48, -1.2, 0.48, 0.9, 0.48, colors.mid, { collide: true });
-
-    keyModel = new THREE.Group();
-    keyModel.position.set(-16.15, 0, 0.1);
-    scene.add(keyModel);
-    block(0, 0.8, 0, 0.46, 0.34, 0.46, colors.cyan, {
-      parent: keyModel,
-      emissive: colors.aqua,
-      emissiveIntensity: 1.15,
-      metalness: 0.35
-    });
-    block(0, 1.14, 0, 0.18, 0.18, 0.18, colors.aqua, {
-      parent: keyModel,
-      emissive: colors.aqua,
-      emissiveIntensity: 1.3
-    });
-    keyModel.visible = false;
-    keyBeacon = pointLight(-16.15, 1.2, 0.1, colors.aqua, 0.8, 3.6);
-    keyBeacon.visible = false;
-    addInteractable("access-key", "Collect the hidden access crystal", -16.15, 0.1, () => {
-      if (hasAccessKey) {
-        showMessage("The access crystal is already in your inventory.");
-        return;
-      }
-      hasAccessKey = true;
-      keyModel.visible = false;
-      keyBeacon.visible = false;
-      gameState.textContent = "ACCESS CRYSTAL RECOVERED";
-      playEffect("collect");
-      showMessage("Hidden object found: the archive access crystal is powered.");
-    }, {
-      marker: keyModel,
-      dynamicLabel: () => (hasAccessKey ? null : "Collect the hidden access crystal")
-    });
+    block(-17.2, 0.48, -1.2, 0.48, 0.9, 0.48, colors.mid);
   };
 
   const buildHeadquarters = () => {
-    addDesk(0, 1.7, 4.8, 2);
-    block(0, 1.1, 0.7, 1.05, 0.34, 0.68, colors.blue, { collide: true, emissive: colors.cyan, emissiveIntensity: 0.08 });
-    block(0, 1.35, 0.7, 0.55, 0.11, 0.33, colors.aqua, { emissive: colors.aqua, emissiveIntensity: 0.65 });
+    addDesk(0, 1.7, 4.8, 2, colors.blue);
+    block(0, 1.1, 0.7, 1.05, 0.34, 0.68, colors.purple, { emissive: colors.cyan, emissiveIntensity: 0.08 });
+    block(0, 1.35, 0.7, 0.55, 0.11, 0.33, colors.green, { emissive: colors.green, emissiveIntensity: 0.65 });
 
+    const seatColors = [colors.purple, colors.coral, colors.green, colors.gold, colors.blue];
+    let seatIndex = 0;
     for (let x = -4; x <= 4; x += 2) {
-      block(x, 0.55, -4.1, 1.1, 1.1, 0.72, x % 4 === 0 ? colors.deep : colors.mid, { collide: true });
-      block(x, 1.18, -4.1, 1.18, 0.14, 0.8, colors.blue);
+      block(x, 0.55, -4.1, 1.1, 1.1, 0.72, seatColors[seatIndex]);
+      block(x, 1.18, -4.1, 1.18, 0.14, 0.8, seatIndex % 2 ? colors.lavender : colors.cyan);
+      seatIndex += 1;
     }
-    addDesk(3.4, -5.2, 2.4, 1.25, colors.deep);
-    block(3.4, 1.3, -5.2, 0.8, 0.35, 0.55, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.32 });
-    block(3.4, 1.52, -5.2, 0.42, 0.1, 0.34, colors.aqua, { emissive: colors.aqua, emissiveIntensity: 0.75 });
-    const pianoMarker = marker("piano", 3.4, 1.65, -5.2);
-    addInteractable("piano", "Examine the piano notes", 3.4, -4.05, () => collectClue("piano"), {
+    block(3.4, 0.28, -5.2, 2.55, 0.3, 0.92, colors.purple);
+    block(3.4, 0.92, -5.2, 2.45, 1.02, 0.8, colors.deep);
+    block(3.4, 1.48, -5.2, 2.68, 0.14, 0.98, colors.lavender);
+    block(3.4, 1.34, -5.63, 2.3, 0.16, 0.1, colors.gold);
+    for (let index = 0; index < 14; index += 1) {
+      const keyX = 2.38 + index * 0.157;
+      block(keyX, 1.62, -5.43, 0.145, 0.12, 0.38, colors.white);
+      if (index < 13 && index % 7 !== 2 && index % 7 !== 6) {
+        block(keyX + 0.075, 1.72, -5.22, 0.085, 0.12, 0.2, colors.navy);
+      }
+    }
+    block(3.4, 1.78, -4.82, 0.16, 0.48, 0.16, colors.blue);
+    block(3.4, 2.03, -4.85, 1.04, 0.62, 0.14, colors.gold);
+    block(3.4, 2.03, -4.94, 0.72, 0.38, 0.06, colors.light);
+    textPanel(3.4, 2.03, -4.98, 0.65, 0.28, ["SONATA"], "#10324E");
+    block(3.4, 0.48, -3.76, 1.35, 0.16, 0.66, colors.deep);
+    block(2.87, 0.25, -3.76, 0.12, 0.35, 0.12, colors.mid);
+    block(3.93, 0.25, -3.76, 0.12, 0.35, 0.12, colors.mid);
+    const pianoMarker = marker("piano", 3.4, 2.38, -5.2);
+    addInteractable("piano", "Play the piano", 3.4, -7.2, () => collectClue("piano"), {
       marker: pianoMarker,
-      dynamicLabel: () => (foundClues.has("piano") ? null : "Examine the piano notes")
+      dynamicLabel: () => (foundClues.has("piano") ? null : "Play the piano")
     });
 
-    block(-4.4, 2.65, -11.12, 3.4, 2.2, 0.34, colors.deep, { emissive: colors.cyan, emissiveIntensity: 0.07 });
-    block(-4.4, 2.65, -10.91, 3.1, 1.84, 0.08, colors.mid);
+    block(-4.4, 2.65, -11.12, 3.4, 2.2, 0.34, colors.purple, { emissive: colors.cyan, emissiveIntensity: 0.07 });
+    block(-4.4, 2.65, -11.32, 3.1, 1.84, 0.08, colors.emerald);
+    textPanel(-4.4, 2.65, -11.38, 2.6, 1.2, ["CASE MAP", "INVESTIGATION"]);
     for (let index = 0; index < 6; index += 1) {
-      block(-5.55 + index * 0.46, 2.1 + (index % 2) * 0.42, -10.82, 0.18, 0.15, 0.08, index % 2 ? colors.aqua : colors.cyan, {
-        emissive: colors.cyan,
+      block(-5.55 + index * 0.46, 2.1 + (index % 2) * 0.42, -11.4, 0.18, 0.15, 0.08, index % 2 ? colors.gold : colors.pink, {
+        emissive: index % 2 ? colors.gold : colors.pink,
         emissiveIntensity: 0.28
       });
     }
-    block(0, 1.52, -10.35, 0.95, 1.2, 0.14, colors.light, { emissive: colors.cyan, emissiveIntensity: 0.14 });
-    block(0, 1.86, -10.25, 0.53, 0.11, 0.08, colors.aqua, { emissive: colors.aqua, emissiveIntensity: 0.4 });
-    block(0, 1.55, -10.25, 0.66, 0.075, 0.08, colors.mid);
-    block(0, 1.3, -10.25, 0.54, 0.075, 0.08, colors.mid);
-    const examMarker = marker("exam", 0, 2.2, -10.25, colors.cyan);
-    addInteractable("exam", "Examine the DİM record", 0, -8.65, () => collectClue("exam"), {
+    block(0, 1.65, -10.62, 2.1, 2, 0.28, colors.purple);
+    block(0, 1.65, -10.79, 1.82, 1.72, 0.08, colors.light);
+    block(0, 2.4, -10.85, 1.48, 0.12, 0.06, colors.gold);
+    textPanel(0, 1.91, -10.86, 1.5, 0.76, ["DİM SCORE", "656.5"], "#0B243B");
+    const medalSeal = cylinder(-0.63, 1.16, -10.88, 0.16, 0.16, 0.08, colors.gold, 10);
+    medalSeal.rotation.x = Math.PI / 2;
+    block(-0.63, 0.95, -10.86, 0.12, 0.27, 0.06, colors.coral);
+
+    block(2.15, 0.36, -10.1, 1.05, 0.68, 0.95, colors.purple);
+    block(2.15, 0.78, -10.1, 0.75, 0.16, 0.7, colors.gold);
+    cylinder(2.15, 1.24, -10.1, 0.36, 0.19, 0.62, colors.gold, 8);
+    cylinder(2.15, 0.91, -10.1, 0.1, 0.1, 0.14, colors.gold, 8);
+    block(1.82, 1.28, -10.1, 0.11, 0.34, 0.12, colors.gold);
+    block(2.48, 1.28, -10.1, 0.11, 0.34, 0.12, colors.gold);
+    const examMarker = marker("exam", 0, 2.8, -10.62, colors.gold);
+    addInteractable("exam", "Read the DİM certificate", 0, -12.1, () => collectClue("exam"), {
       marker: examMarker,
-      dynamicLabel: () => (foundClues.has("exam") ? null : "Examine the DİM record")
+      dynamicLabel: () => (foundClues.has("exam") ? null : "Read the DİM certificate")
     });
 
-    addDesk(-3.5, 5.2, 2.1, 1.4, colors.deep);
-    block(-3.5, 1.35, 5.2, 0.42, 0.44, 0.36, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.28 });
-    block(0, 0.8, -8.25, 1.7, 1.6, 0.5, colors.deep, { collide: true });
-    block(-0.55, 1.65, -8.25, 0.1, 0.1, 0.1, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.5 });
+    addDesk(-3.5, 5.2, 2.1, 1.4, colors.purple);
+    block(-3.5, 1.35, 5.2, 0.42, 0.44, 0.36, colors.green, { emissive: colors.aqua, emissiveIntensity: 0.28 });
+    block(0, 0.8, -8.25, 1.7, 1.6, 0.5, colors.purple);
+    block(-0.55, 1.65, -8.25, 0.1, 0.1, 0.1, colors.gold, { emissive: colors.gold, emissiveIntensity: 0.5 });
   };
 
   const buildComputerRoom = () => {
     [-16, -12, -8].forEach((z, index) => {
-      block(15.1, 1.7, z, 2.3, 3.4, 1.15, colors.deep, { collide: true });
-      block(15.1, 2.75, z - 0.61, 2.04, 0.12, 0.08, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.7 });
-      block(15.1, 0.7, z - 0.64, 0.2, 0.2, 0.08, index % 2 ? colors.aqua : colors.cyan, {
-        emissive: colors.cyan,
-        emissiveIntensity: 0.9
-      });
+      const rackColor = [colors.blue, colors.emerald, colors.purple][index];
+      block(15.1, 1.7, z, 2.3, 3.4, 1.15, rackColor);
+      for (let shelf = 0; shelf < 3; shelf += 1) {
+        block(15.1, 2.55 - shelf * 0.78, z - 0.61, 2.04, 0.12, 0.08, shelf % 2 ? colors.lavender : colors.cyan);
+        for (let light = 0; light < 5; light += 1) {
+          block(14.38 + light * 0.36, 2.23 - shelf * 0.78, z - 0.66, 0.08, 0.08, 0.06, light % 2 ? colors.green : colors.gold, {
+            emissive: light % 2 ? colors.green : colors.gold,
+            emissiveIntensity: 0.5
+          });
+        }
+      }
     });
 
     addDesk(12.4, -2.2, 4.5, 1.65);
-    block(12.4, 1.52, -2.55, 1.24, 1.05, 0.28, colors.deep, { collide: true });
-    block(12.4, 1.55, -2.37, 0.96, 0.68, 0.09, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.44 });
-    block(12.4, 1.48, -2.3, 0.5, 0.16, 0.04, colors.white, { emissive: colors.cyan, emissiveIntensity: 0.5 });
-    block(12.4, 1.0, -2.2, 0.25, 0.38, 0.22, colors.deep, { collide: true });
-    block(12.4, 1.15, -1.1, 0.56, 0.12, 0.38, colors.aqua, { emissive: colors.aqua, emissiveIntensity: 0.4 });
-    const terminalMarker = marker("computer", 12.4, 2.15, -2.55);
-    addInteractable("computer", "Use the computer terminal", 12.4, -0.55, () => collectClue("computer"), {
+    block(12.4, 1.52, -2.55, 1.5, 1.15, 0.28, colors.purple);
+    block(12.4, 1.55, -2.72, 1.22, 0.86, 0.08, colors.blue, { emissive: colors.cyan, emissiveIntensity: 0.32 });
+    textPanel(12.4, 1.55, -2.77, 0.98, 0.56, ["ADA", "ENGINEERING"], "#F4FAFF");
+    block(12.4, 1.02, -1.88, 1.72, 0.12, 0.72, colors.deep);
+    for (let row = 0; row < 2; row += 1) {
+      for (let key = 0; key < 8; key += 1) {
+        block(11.82 + key * 0.165, 1.1, -2.05 + row * 0.18, 0.095, 0.035, 0.08, key % 3 ? colors.cyan : colors.pink);
+      }
+    }
+
+    block(10.7, 1.02, -2.0, 0.82, 0.1, 0.82, colors.purple);
+    const graduationCap = block(10.7, 1.1, -2.0, 0.9, 0.08, 0.9, colors.navy);
+    graduationCap.rotation.y = Math.PI / 4;
+    block(11.04, 1.04, -1.9, 0.07, 0.43, 0.07, colors.gold);
+    addBook(14.0, 1.02, -2.4, colors.green);
+    addBook(14.0, 1.24, -2.4, colors.coral);
+
+    const terminalMarker = marker("computer", 12.4, 2.15, -2.55, colors.lavender);
+    addInteractable("computer", "ADA university laptop and books", 12.4, -4.25, () => collectClue("computer"), {
       marker: terminalMarker,
-      dynamicLabel: () => (foundClues.has("computer") ? null : "Use the computer terminal")
+      dynamicLabel: () => (foundClues.has("computer") ? null : "ADA university laptop and books")
     });
 
-    addDesk(9.7, 5.2, 3, 1.2, colors.deep);
-    block(9.7, 1.23, 5.2, 0.7, 0.42, 0.52, colors.mid, { collide: true });
-    block(9.7, 1.47, 5.2, 0.3, 0.08, 0.28, colors.aqua, { emissive: colors.aqua, emissiveIntensity: 0.58 });
-    block(15.7, 0.7, 6.7, 1.4, 1.4, 1.4, colors.deep, { collide: true });
+    addDesk(9.7, 5.2, 3, 1.2, colors.emerald);
+    block(9.7, 1.23, 5.2, 0.7, 0.42, 0.52, colors.pink);
+    block(9.7, 1.47, 5.2, 0.3, 0.08, 0.28, colors.gold);
+    block(15.7, 0.7, 6.7, 1.4, 1.4, 1.4, colors.purple);
   };
 
   const buildSecretRoom = () => {
     for (let x = -4; x <= 4; x += 2) {
-      block(x, 0.65, -21.15, 1.25, 1.3, 0.75, colors.deep, { collide: true });
-      block(x, 1.43, -21.15, 1.35, 0.16, 0.85, colors.mid);
-      block(x, 1.83, -21.15, 0.3, 0.35, 0.22, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.38 });
+      block(x, 0.65, -21.15, 1.25, 1.3, 0.75, x % 4 ? colors.blue : colors.emerald);
+      block(x, 1.43, -21.15, 1.35, 0.16, 0.85, colors.purple);
+      block(x, 1.83, -21.15, 0.3, 0.35, 0.22, x % 4 ? colors.cyan : colors.gold, {
+        emissive: x % 4 ? colors.aqua : colors.gold,
+        emissiveIntensity: 0.38
+      });
     }
-    block(-4.7, 2.2, -17.1, 1.2, 2.8, 0.55, colors.deep, { collide: true });
-    block(-4.7, 3.75, -17.1, 1.35, 0.17, 0.75, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.46 });
-    block(4.7, 2.2, -17.1, 1.2, 2.8, 0.55, colors.deep, { collide: true });
-    block(4.7, 3.75, -17.1, 1.35, 0.17, 0.75, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.46 });
+    block(-5.4, 1.35, -18.5, 1.5, 2.7, 1.15, colors.emerald);
+    block(-5.4, 2.2, -19.12, 1.28, 0.12, 0.08, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.6 });
+    block(-5.4, 1.55, -19.12, 1.28, 0.12, 0.08, colors.pink, { emissive: colors.pink, emissiveIntensity: 0.42 });
+    block(5.4, 1.35, -18.5, 1.5, 2.7, 1.15, colors.purple);
+    block(5.4, 2.2, -19.12, 1.28, 0.12, 0.08, colors.gold, { emissive: colors.gold, emissiveIntensity: 0.5 });
+    block(5.4, 1.55, -19.12, 1.28, 0.12, 0.08, colors.green, { emissive: colors.green, emissiveIntensity: 0.5 });
     pointLight(-4.8, 3.25, -17, colors.cyan, 1.7, 9);
-    pointLight(4.8, 3.25, -17, colors.aqua, 1.7, 9);
+    pointLight(4.8, 3.25, -17, colors.purple, 1.7, 9);
 
-    block(0, 0.36, -18.3, 2.1, 0.72, 1.7, colors.deep, { collide: true });
-    block(0, 0.83, -18.3, 2.28, 0.18, 1.86, colors.mid, { collide: true });
-    chestLid = new THREE.Group();
-    chestLid.position.set(0, 0.94, -19.08);
-    scene.add(chestLid);
-    block(0, 0.12, 0.39, 2.2, 0.24, 0.9, colors.blue, {
-      parent: chestLid,
-      emissive: colors.cyan,
-      emissiveIntensity: 0.1
+    addDesk(0, -18.3, 3.6, 1.45, colors.green);
+    block(0, 1.75, -18.72, 1.65, 1.45, 0.3, colors.purple);
+    block(0, 1.76, -18.9, 1.39, 1.16, 0.08, colors.blue, { emissive: colors.cyan, emissiveIntensity: 0.3 });
+    textPanel(-0.27, 1.78, -18.96, 0.72, 0.57, ["AI", "SOCAR"]);
+    [
+      [-0.05, 2.1, colors.green],
+      [0.2, 1.91, colors.cyan],
+      [0.46, 2.1, colors.pink],
+      [0.2, 1.62, colors.gold]
+    ].forEach(([x, y, color]) => {
+      block(x, y, -18.98, 0.15, 0.15, 0.05, color, { emissive: color, emissiveIntensity: 0.6 });
     });
-    block(0, 0.14, 0.39, 0.2, 0.27, 0.1, colors.aqua, {
-      parent: chestLid,
-      emissive: colors.aqua,
-      emissiveIntensity: 0.8
-    });
-    chestLight = pointLight(0, 1.2, -18.4, colors.cyan, 0.4, 4.5);
-    const futureMarker = marker("future", 0, 1.5, -18.3, colors.aqua);
-    futureMarker.visible = false;
-    addInteractable("chest", "Open the investigation chest", 0, -16.7, () => {
-      if (chestOpened) {
-        showMessage("The investigation chest is empty.");
-        return;
-      }
-      chestOpened = true;
-      futureMarker.visible = true;
-      chestLight.intensity = 1.65;
-      playEffect("chest");
-      animateInteraction();
-      window.setTimeout(() => collectClue("future"), 430);
-    }, { marker: futureMarker });
+    block(0, 1.02, -17.48, 1.7, 0.12, 0.66, colors.lavender);
+    for (let key = 0; key < 7; key += 1) {
+      block(-0.51 + key * 0.17, 1.1, -17.64, 0.09, 0.035, 0.08, key % 2 ? colors.cyan : colors.gold);
+    }
 
-    addDesk(0, -14.4, 3.4, 1.1, colors.deep);
-    block(0, 1.34, -14.4, 1.3, 0.7, 0.35, colors.mid, { collide: true });
+    block(3.95, 0.25, -15.1, 2.5, 0.5, 1.25, colors.emerald);
+    block(3.25, 1.0, -15.1, 0.2, 1.2, 0.2, colors.purple);
+    block(4.65, 1.0, -15.1, 0.2, 1.2, 0.2, colors.purple);
+    block(3.95, 1.62, -15.1, 1.85, 0.2, 0.22, colors.gold);
+    const pumpBeam = block(3.68, 2.05, -15.1, 2.55, 0.2, 0.3, colors.pink);
+    pumpBeam.rotation.z = -0.12;
+    block(2.48, 1.79, -15.1, 0.3, 0.78, 0.5, colors.coral);
+    block(2.48, 1.31, -15.1, 0.12, 0.7, 0.12, colors.gold);
+    cylinder(3.95, 1.64, -15.1, 0.2, 0.2, 0.2, colors.cyan, 8);
+
+    const futureMarker = marker("future", 0, 2.7, -18.5, colors.aqua);
+    addInteractable("future", "Inspect the AI and SOCAR workstation", 0, -20.4, () => collectClue("future"), {
+      marker: futureMarker,
+      dynamicLabel: () => (foundClues.has("future") ? null : "Inspect the AI and SOCAR workstation")
+    });
+
+    addDesk(0, -14.4, 3.4, 1.1, colors.blue);
+    block(0, 1.34, -14.4, 1.3, 0.7, 0.35, colors.pink);
     for (let index = 0; index < 4; index += 1) {
       block(-0.45 + index * 0.3, 1.42, -14.18, 0.12, 0.12, 0.06, index % 2 ? colors.cyan : colors.aqua, {
         emissive: colors.aqua,
@@ -594,9 +613,10 @@
   const buildPlayer = () => {
     player = new THREE.Group();
     player.position.copy(playerPosition);
+    player.scale.setScalar(1.25);
     scene.add(player);
-    camera.position.set(0, 5.2, 15.7);
-    camera.lookAt(0, 1.2, 7.2);
+    camera.position.set(0, 40, -37.5);
+    camera.lookAt(0, 0, 0);
     const body = new THREE.Group();
     player.add(body);
     block(0, 1.35, 0, 0.88, 1.02, 0.5, 0x0a2035, { parent: body });
@@ -613,9 +633,10 @@
     head.position.y = 2.16;
     body.add(head);
     block(0, 0, 0, 0.76, 0.76, 0.7, colors.skin, { parent: head });
-    block(-0.16, 0.05, -0.36, 0.07, 0.09, 0.035, colors.navy, { parent: head });
-    block(0.16, 0.05, -0.36, 0.07, 0.09, 0.035, colors.navy, { parent: head });
-    block(0, -0.17, -0.37, 0.13, 0.045, 0.025, colors.cyan, { parent: head });
+    block(-0.16, 0.05, -0.37, 0.11, 0.12, 0.065, colors.navy, { parent: head });
+    block(0.16, 0.05, -0.37, 0.11, 0.12, 0.065, colors.navy, { parent: head });
+    block(0, -0.07, -0.4, 0.12, 0.13, 0.08, colors.mid, { parent: head });
+    block(0, -0.22, -0.38, 0.19, 0.045, 0.055, colors.navy, { parent: head });
 
     const curls = [
       [-0.28, 0.34, 0.02, 0.25, 0.23, 0.75, colors.hair],
@@ -735,9 +756,9 @@
     block(0, 4.54, 2, 0.45, 0.11, 9, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.52 });
     block(0, 4.54, -18, 0.45, 0.11, 7, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.52 });
 
-    const libraryDoor = createDoor("library-door", -6, 0, "x", 3.6, "Library door");
-    const computerDoor = createDoor("computer-door", 6, 0, "x", 3.6, "Computer room door");
-    const archiveDoor = createDoor("archive-door", 0, -12, "z", 3.6, "Secret passage", true);
+    createDoor(-6, 0, "x", 3.6);
+    createDoor(6, 0, "x", 3.6);
+    createDoor(0, -12, "z", 3.6);
     block(-6, 0.11, 0, 3.5, 0.13, 3.5, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.19 });
     block(6, 0.11, 0, 3.5, 0.13, 3.5, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.19 });
     block(0, 0.11, -12, 3.5, 0.13, 3.5, colors.mid, { emissive: colors.aqua, emissiveIntensity: 0.14 });
@@ -750,14 +771,6 @@
     buildHeadquarters();
     buildComputerRoom();
     buildSecretRoom();
-
-    addDoorInteraction(libraryDoor);
-    addDoorInteraction(computerDoor);
-    addDoorInteraction(archiveDoor);
-    addInteractable("archive-keypad", "Use the archive keypad", 2.15, -10.45, openArchivePuzzle);
-    block(2.15, 1.55, -11.5, 0.4, 0.7, 0.16, colors.mid, { emissive: colors.aqua, emissiveIntensity: 0.22 });
-    block(2.15, 1.57, -11.39, 0.22, 0.3, 0.05, colors.cyan, { emissive: colors.cyan, emissiveIntensity: 0.85 });
-    pointLight(2.15, 1.7, -11.2, colors.cyan, 0.5, 3.2);
 
     buildParticles();
     parts = buildPlayer();
@@ -801,12 +814,6 @@
     } else if (type === "collect") {
       playTone(523.25, 0.38, 0.018, 0, 659.25);
       playTone(783.99, 0.52, 0.012, 0.08, 659.25);
-    } else if (type === "door") {
-      playTone(196, 0.55, 0.02, 0, 130.81, "triangle");
-      playTone(261.63, 0.35, 0.01, 0.07, 196);
-    } else if (type === "chest") {
-      playTone(146.83, 0.66, 0.024, 0, 98, "triangle");
-      playTone(329.63, 0.4, 0.012, 0.12, 261.63);
     } else if (type === "solve") {
       [392, 523.25, 659.25].forEach((frequency, index) => {
         playTone(frequency, 1.1, 0.015, index * 0.12);
@@ -960,22 +967,13 @@
     }
   };
 
-  const openArchivePuzzle = () => {
-    if (!hasAccessKey) {
-      showMessage("The archive keypad has no power. Find the hidden access crystal in the library.");
-      return;
-    }
-    if (!foundClues.has("exam")) {
-      showMessage("The archive code is written on the DİM record. Examine it first.");
-      return;
-    }
-    element("#archive-code").value = "";
-    element("[data-code-feedback]").textContent = "";
-    puzzlePanel.hidden = false;
-    element("#archive-code").focus({ preventScroll: true });
-  };
+  const blockedByUi = () => notebookOpen || gamePhase === "solved";
 
-  const blockedByUi = () => notebookOpen || !puzzlePanel.hidden || gamePhase === "solved";
+  const jump = () => {
+    if (gameStarted && !blockedByUi() && jumpHeight === 0) {
+      jumpVelocity = 5.8;
+    }
+  };
 
   const nearbyInteractable = () => {
     let nearest = null;
@@ -1031,16 +1029,9 @@
     }
     for (const obstacle of colliders) {
       if (
-        Math.abs(x - obstacle.x) < obstacle.halfX + playerRadius &&
-        Math.abs(z - obstacle.z) < obstacle.halfZ + playerRadius
+        Math.abs(x - obstacle.x) < obstacle.halfX + 0.34 &&
+        Math.abs(z - obstacle.z) < obstacle.halfZ + 0.34
       ) {
-        return true;
-      }
-    }
-    for (const door of doors) {
-      if (!door.open &&
-        Math.abs(x - door.collision.x) < door.collision.halfX + playerRadius &&
-        Math.abs(z - door.collision.z) < door.collision.halfZ + playerRadius) {
         return true;
       }
     }
@@ -1055,41 +1046,51 @@
     const right = heldKeys.has("d") || heldKeys.has("arrowright");
     const forward = heldKeys.has("w") || heldKeys.has("arrowup");
     const back = heldKeys.has("s") || heldKeys.has("arrowdown");
-    let dx = Number(right) - Number(left);
-    let dz = Number(back) - Number(forward);
-    if (!dx && !dz) {
-      return;
+    // The fixed camera maps world -X to screen-right and world +Z to screen-up.
+    let dx = Number(left) - Number(right);
+    let dz = Number(forward) - Number(back);
+    if (dx || dz) {
+      const length = Math.hypot(dx, dz);
+      dx /= length;
+      dz /= length;
+      const speed = 5.1;
+      const x = playerPosition.x + dx * speed * delta;
+      const z = playerPosition.z + dz * speed * delta;
+      if (!blocked(x, playerPosition.z)) {
+        playerPosition.x = x;
+      }
+      if (!blocked(playerPosition.x, z)) {
+        playerPosition.z = z;
+      }
+      const targetRotation = Math.atan2(-dx, -dz);
+      const turn = ((targetRotation - player.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      player.rotation.y += turn * Math.min(1, delta * 10);
+      const step = reducedMotion ? 0 : Math.sin(elapsed * 13.5) * 0.48;
+      parts.leftLeg.rotation.x = step;
+      parts.rightLeg.rotation.x = -step;
+      parts.leftArm.rotation.x = -step * 0.62;
+      parts.rightArm.rotation.x = step * 0.58;
+      parts.body.position.y = reducedMotion ? 0 : Math.sin(elapsed * 12) * 0.035;
+    } else {
+      parts.leftLeg.rotation.x *= Math.max(0, 1 - delta * 8);
+      parts.rightLeg.rotation.x *= Math.max(0, 1 - delta * 8);
+      parts.body.position.y *= Math.max(0, 1 - delta * 8);
     }
-    const length = Math.hypot(dx, dz);
-    dx /= length;
-    dz /= length;
-    const speed = 5.1;
-    const x = playerPosition.x + dx * speed * delta;
-    const z = playerPosition.z + dz * speed * delta;
-    if (!blocked(x, playerPosition.z)) {
-      playerPosition.x = x;
+    jumpVelocity -= 15 * delta;
+    jumpHeight = Math.max(0, jumpHeight + jumpVelocity * delta);
+    if (jumpHeight === 0) {
+      jumpVelocity = 0;
     }
-    if (!blocked(playerPosition.x, z)) {
-      playerPosition.z = z;
-    }
-    let rotation = Math.atan2(-dx, -dz) - player.rotation.y;
-    rotation = ((rotation + Math.PI) % (Math.PI * 2)) - Math.PI;
-    player.rotation.y += rotation * Math.min(1, delta * 10);
     player.position.x = playerPosition.x;
     player.position.z = playerPosition.z;
-    const step = reducedMotion ? 0 : Math.sin(elapsed * 13.5) * 0.48;
-    parts.leftLeg.rotation.x = step;
-    parts.rightLeg.rotation.x = -step;
-    parts.leftArm.rotation.x = -step * 0.62;
-    parts.rightArm.rotation.x = step * 0.58;
-    parts.body.position.y = reducedMotion ? 0 : Math.sin(elapsed * 12) * 0.035;
+    player.position.y = jumpHeight;
   };
 
   const animateCharacter = (delta) => {
     if (heldKeys.size) {
       return;
     }
-    player.position.y = reducedMotion ? 0 : Math.sin(elapsed * 1.7) * 0.025;
+    player.position.y = jumpHeight + (reducedMotion || heldKeys.size ? 0 : Math.sin(elapsed * 1.7) * 0.025);
     parts.head.rotation.y = reducedMotion ? 0 : Math.sin(elapsed * 0.9) * 0.03;
     parts.leftLeg.rotation.x *= Math.max(0, 1 - delta * 8);
     parts.rightLeg.rotation.x *= Math.max(0, 1 - delta * 8);
@@ -1105,28 +1106,6 @@
       parts.leftArm.rotation.x *= Math.max(0, 1 - delta * 8);
       parts.rightArm.rotation.x *= Math.max(0, 1 - delta * 8);
     }
-  };
-
-  const updateCamera = (delta) => {
-    const mobile = worldHost.clientWidth < 720;
-    const distance = mobile ? 9.5 : 8.3;
-    const height = mobile ? 5.4 : 4.65;
-    desiredCameraPosition.set(
-      playerPosition.x + Math.sin(player.rotation.y) * distance,
-      player.position.y + height,
-      playerPosition.z + Math.cos(player.rotation.y) * distance
-    );
-    if (reducedMotion) {
-      camera.position.copy(desiredCameraPosition);
-    } else {
-      camera.position.lerp(desiredCameraPosition, 1 - Math.exp(-delta * 4.6));
-    }
-    cameraTarget.set(
-      playerPosition.x - Math.sin(player.rotation.y) * 0.2,
-      player.position.y + 1.24,
-      playerPosition.z - Math.cos(player.rotation.y) * 0.2
-    );
-    camera.lookAt(cameraTarget);
   };
 
   const regionName = () => {
@@ -1146,26 +1125,19 @@
     const width = Math.max(1, worldHost.clientWidth);
     const height = Math.max(1, worldHost.clientHeight);
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.fov = width < 600 ? 68 : 59;
+    const aspect = width / height;
+    const viewHeight = Math.max(42, 40 / aspect);
+    camera.left = -viewHeight * aspect / 2;
+    camera.right = viewHeight * aspect / 2;
+    camera.top = viewHeight / 2;
+    camera.bottom = -viewHeight / 2;
     camera.updateProjectionMatrix();
-    if (gameStarted) {
-      mobileControls.hidden = window.matchMedia("(min-width: 761px)").matches;
-    }
   };
 
   const animate = () => {
     requestAnimationFrame(animate);
     const delta = Math.min(clock.getDelta(), 0.045);
     elapsed += delta;
-    doors.forEach((door) => {
-      const target = door.open ? door.angle : 0;
-      if (reducedMotion) {
-        door.group.rotation.y = target;
-      } else {
-        door.group.rotation.y += (target - door.group.rotation.y) * Math.min(1, delta * 5.5);
-      }
-    });
     movePlayer(delta);
     animateCharacter(delta);
     particles.forEach((particle) => {
@@ -1182,23 +1154,8 @@
         }
       }
     });
-    if (chestLid) {
-      const target = chestOpened ? -1.18 : 0;
-      if (reducedMotion) {
-        chestLid.rotation.x = target;
-      } else {
-        chestLid.rotation.x += (target - chestLid.rotation.x) * Math.min(1, delta * 4.3);
-      }
-    }
-    if (!keyRevealed && gameStarted && Math.hypot(playerPosition.x + 16.15, playerPosition.z - 0.1) < 4.1) {
-      keyRevealed = true;
-      keyModel.visible = true;
-      keyBeacon.visible = true;
-      showMessage("A hidden cyan glint catches your eye near the library shelves.");
-    }
     locationName.textContent = regionName();
     refreshPrompt();
-    updateCamera(delta);
     renderer.render(scene, camera);
   };
 
@@ -1217,7 +1174,7 @@
     gamePhase = "playing";
     gameStarted = true;
     notebookToggle.hidden = false;
-    mobileControls.hidden = window.matchMedia("(min-width: 761px)").matches;
+    mobileControls.hidden = false;
     gameState.textContent = "INVESTIGATION ACTIVE";
     initializeAudio();
     playEffect("transition");
@@ -1233,15 +1190,12 @@
     gameStarted = false;
     heldKeys.clear();
     foundClues.clear();
-    hasAccessKey = false;
-    hasUnlockedPassage = false;
-    chestOpened = false;
-    keyRevealed = false;
+    jumpHeight = 0;
+    jumpVelocity = 0;
     notebookOpen = false;
     notebook.hidden = true;
     notebookToggle.hidden = true;
     notebookToggle.setAttribute("aria-expanded", "false");
-    puzzlePanel.hidden = true;
     solvedScreen.hidden = true;
     missionScreen.hidden = true;
     journeyScreen.hidden = false;
@@ -1250,23 +1204,9 @@
     playerPosition.set(0, 0, 7.4);
     player.position.copy(playerPosition);
     player.rotation.set(0, 0, 0);
-    doors.forEach((door) => {
-      door.open = false;
-      door.group.rotation.y = 0;
-      if (door.id === "archive-door") {
-        door.setLocked(true);
-      }
-    });
-    keyModel.visible = false;
-    keyBeacon.visible = false;
-    chestLight.intensity = 0.4;
     clueMarkers.forEach((item) => {
       item.visible = true;
     });
-    const futureMarker = clueMarkers.get("future");
-    if (futureMarker) {
-      futureMarker.visible = false;
-    }
     updateNotebook();
   };
 
@@ -1292,38 +1232,22 @@
       setNotebookOpen(false);
       notebookToggle.focus({ preventScroll: true });
     });
-    element("[data-puzzle-close]").addEventListener("click", () => {
-      puzzlePanel.hidden = true;
-      element("[data-code-feedback]").textContent = "";
-    });
-    element("[data-code-form]").addEventListener("submit", (event) => {
-      event.preventDefault();
-      initializeAudio();
-      if (element("#archive-code").value.trim() !== "656") {
-        element("[data-code-feedback]").textContent = "Access denied. Recheck the DİM record.";
-        playEffect("door");
-        return;
-      }
-      hasUnlockedPassage = true;
-      const gate = doors.find((door) => door.id === "archive-door");
-      gate.setLocked(false);
-      gate.open = true;
-      puzzlePanel.hidden = true;
-      playEffect("door");
-      animateInteraction();
-      gameState.textContent = "SECRET PASSAGE UNLOCKED";
-      showMessage("Code accepted. The secret passage opens.", 3400);
-    });
     window.addEventListener("keydown", (event) => {
       const key = event.key.toLowerCase();
       if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) {
         return;
       }
+      if (event.code === "Space") {
+        if (gameStarted && !blockedByUi()) {
+          event.preventDefault();
+          if (!event.repeat) {
+            jump();
+          }
+        }
+        return;
+      }
       if (key === "escape") {
-        if (!puzzlePanel.hidden) {
-          puzzlePanel.hidden = true;
-          heldKeys.clear();
-        } else if (notebookOpen) {
+        if (notebookOpen) {
           setNotebookOpen(false);
           notebookToggle.focus({ preventScroll: true });
         }
@@ -1362,6 +1286,7 @@
       });
     });
     element("[data-touch-interact]").addEventListener("click", interact);
+    element("[data-jump]").addEventListener("click", jump);
   };
 
   buildWorld();
