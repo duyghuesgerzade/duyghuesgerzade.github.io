@@ -7502,3 +7502,5 @@ Ran terminal command: git status --short; Write-Output '--- BRANCH ---'; git bra
 ### README verdict
 
 **No—the current README does not meet the assignment requirements.** It needs an accurate project overview, descriptions of all four pages and the game, technologies used, a complete folder/file map, and step-by-step GitHub Pages deployment instructions. It also still tells readers to replace placeholder text and “Your Name,” which doesn’t match the current customized site.
+Look at all the files in this repo and write a README.md for it. Include: project title, one short paragraph about what the site is (my personal portfolio for SITE 1101, built with HTML, CSS and JavaScript only), the list of pages (Home, About, About Me game, Projects), the folder structure as it actually exists in this repo, the live site link https://duyghuesgerzade.github.io, and how to run it locally (open index.html or use the Live Server extension). Do not invent features that are not in the code.
+Updated `README.md` with the SITE 1101 portfolio overview, all four pages, the current repository structure, live URL, and local launch instructions. `git diff --check` passes.
