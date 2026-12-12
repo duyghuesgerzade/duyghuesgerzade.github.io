@@ -142,6 +142,7 @@
   display: flex;
   gap: clamp(12px, 3vw, 34px);
   font-size: clamp(1.9rem, 5vw, 3.8rem);
+  pointer-events: none;
   transform: translateX(-50%);
   animation: starFloat 2.4s ease-in-out infinite alternate;
 }
@@ -170,6 +171,8 @@
   overflow-y: auto;
   background: rgba(8, 50, 87, 0.9);
 }
+
+.skip-game-button { margin: 0 auto 12px; }
 
 .welcome-copy h1,
 .instruction-card h2,

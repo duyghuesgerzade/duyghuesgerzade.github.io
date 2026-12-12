@@ -329,26 +329,46 @@
     storyPopup.hidden = true;
     completedStories = Math.max(completedStories, collectedStars);
     mode = "playing";
-    if (collectedStars === 5) {
+    if (collectedStars === 5 && player.grounded) {
       player.checkpoint = { x: player.x, y: player.y };
     }
   }
 
+  function respawnPlayer() {
+    player.x = Math.max(0, Math.min(worldWidth - player.w, player.checkpoint.x));
+    player.y = player.checkpoint.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
+    player.lastGrounded = false;
+    player.landing = 0;
+    jumpQueued = false;
+    keys.left = false;
+    keys.right = false;
+    keys.jump = false;
+  }
+
   function loseLife() {
-    if (player.invulnerable > 0 || mode !== "playing") return;
+    if (player.invulnerable > 0 || mode !== "playing") return false;
     lives -= 1;
     updateHud();
     if (lives <= 0) {
       mode = "gameover";
       gameoverScreen.hidden = false;
       hud.hidden = false;
-      return;
+      return true;
     }
     player.invulnerable = 4;
-    player.x = player.checkpoint.x;
-    player.y = player.checkpoint.y;
-    player.vx = 0;
-    player.vy = 0;
+    respawnPlayer();
+    return true;
+  }
+
+  function recoverFromFall() {
+    if (player.invulnerable > 0) {
+      respawnPlayer();
+      return;
+    }
+    loseLife();
   }
 
   function updateCheckpoints() {
@@ -358,16 +378,24 @@
         y: groundY - player.h,
         trigger: index === 0 ? 0 : start - 80
       })),
-      ...spikes.map((spike) => ({
-        x: spike.x - 260,
-        y: groundY - player.h,
-        trigger: spike.x - 260
-      })),
-      ...enemies.map((enemy) => ({
-        x: enemy.min - 260,
-        y: groundY - player.h,
-        trigger: enemy.min - 260
-      }))
+      ...spikes.map((spike) => {
+        const trigger = spike.x - 260;
+        const sectionIndex = Math.floor(spike.x / sectionLength);
+        return {
+          x: Math.max(sectionStarts[sectionIndex] + 20, trigger),
+          y: groundY - player.h,
+          trigger
+        };
+      }),
+      ...enemies.map((enemy) => {
+        const trigger = enemy.min - 260;
+        const sectionIndex = Math.floor(enemy.min / sectionLength);
+        return {
+          x: Math.max(sectionStarts[sectionIndex] + 20, trigger),
+          y: groundY - player.h,
+          trigger
+        };
+      })
     ].sort((a, b) => a.trigger - b.trigger);
     for (const checkpoint of checkpoints) {
       if (player.x >= checkpoint.trigger) {
@@ -461,16 +489,19 @@
       }
     }
 
-    if (player.y > 560) loseLife();
+    if (player.y > 560) {
+      recoverFromFall();
+      return;
+    }
 
-    spikes.forEach((spike) => {
+    for (const spike of spikes) {
       const hit = { x: spike.x + 5, y: spike.y + 8, w: spike.w - 10, h: spike.h - 8 };
-      if (player.grounded && rects(player, hit)) loseLife();
-    });
+      if (player.grounded && rects(player, hit) && loseLife()) return;
+    }
 
-    enemies.forEach((enemy) => {
-      if (player.grounded && rects(player, enemy)) loseLife();
-    });
+    for (const enemy of enemies) {
+      if (player.grounded && rects(player, enemy) && loseLife()) return;
+    }
 
     coins.forEach((coin) => {
       if (!coin.collected && rectsTouch(player, { x: coin.x - 8, y: coin.y - 12, w: 16, h: 24 })) {
