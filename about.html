@@ -3,16 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore Duyghu's story in a Three.js voxel detective adventure.">
+  <meta name="description" content="Play Duyghu's Adventure and discover Duyghu's story.">
   <meta name="theme-color" content="#06182B">
   <title>About | Duyghu Asgarzade</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/detective.css">
   <script src="js/main.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js" defer></script>
   <script src="js/detective.js" defer></script>
 </head>
-<body class="home-page voxel-page">
+<body class="home-page adventure-page">
   <header class="home-header">
     <nav class="home-navigation" aria-label="Main navigation">
       <a class="home-brand" href="index.html" aria-label="Duyghu Asgarzade home">
@@ -35,105 +34,95 @@
   </header>
 
   <main class="home-main adventure-main">
-    <section class="adventure-game" data-adventure-game aria-label="Duyghu's 3D detective adventure">
-      <div class="adventure-topbar">
-        <div class="case-brand">
-          <span class="case-cube" aria-hidden="true"></span>
-          <span>VOXEL CASE FILE <b>05</b></span>
+    <section class="adventure-game" data-adventure-game aria-label="DUYGHU'S ADVENTURE platform game">
+      <div class="platform-hud" data-game-hud hidden>
+        <div class="game-title">DUYGHU'S ADVENTURE</div>
+        <div class="hud-center">
+          <p class="star-counter">STARS: <strong data-star-count>0</strong>/5</p>
+          <div class="hearts" data-hearts aria-label="3 lives"><span>♥</span><span>♥</span><span>♥</span></div>
+          <p class="coin-counter"><span>●</span> COINS: <strong data-coin-count>0</strong>/<span data-coin-max>42</span></p>
         </div>
-        <div class="game-tools">
-          <p class="clue-counter" aria-live="polite"><span data-clue-count>0</span><span aria-hidden="true">/5</span> CLUES DISCOVERED</p>
-          <button class="hud-button notebook-toggle" type="button" data-notebook-toggle hidden aria-expanded="false" aria-controls="detective-notebook">
-            <span aria-hidden="true">▤</span> NOTEBOOK
-          </button>
-          <button class="hud-button music-toggle" type="button" data-music-toggle aria-pressed="true" aria-label="Turn music off">
-            <span class="music-icon" aria-hidden="true">♫</span><span data-music-label>MUSIC ON</span>
-          </button>
+        <div class="hud-actions">
+          <button type="button" class="pixel-button small" data-pause>PAUSE</button>
+          <button type="button" class="pixel-button small" data-restart>RESTART</button>
         </div>
       </div>
 
-      <div class="world-stage">
-        <div class="world-canvas" data-voxel-world role="img" aria-label="An isometric neon voxel learning hub with piano, study, achievement, university and future-career rooms"></div>
-        <div class="world-atmosphere" aria-hidden="true"></div>
+      <div class="game-viewport" data-game-viewport>
+        <canvas data-game-canvas width="960" height="540" aria-label="Duyghu's side-scrolling platform adventure"></canvas>
 
-        <div class="location-tag" data-location-tag><span></span><b data-location-name>DETECTIVE HEADQUARTERS</b></div>
-        <div class="world-message" data-world-message role="status" aria-live="polite"></div>
-        <div class="interaction-prompt" data-interaction-prompt hidden>
-          <span>PRESS</span><kbd>E</kbd><span>TO DISCOVER</span><b data-interaction-name></b>
-        </div>
-
-        <section class="story-screen journey-screen" data-journey-screen aria-labelledby="journey-title">
-          <div class="story-panel">
-            <p class="story-kicker"><span></span> A VOXEL DETECTIVE ADVENTURE</p>
-            <h1 id="journey-title">WELCOME TO THE JOURNEY</h1>
-            <p class="story-intro-copy">An unknown story is waiting to be uncovered.</p>
-            <button class="adventure-button" type="button" data-journey-next>NEXT <span aria-hidden="true">→</span></button>
-          </div>
-        </section>
-
-        <section class="story-screen mission-screen" data-mission-screen aria-labelledby="mission-title" hidden>
-          <div class="mission-copy-panel">
-            <p class="story-kicker"><span></span> INVESTIGATION BRIEFING</p>
-            <h2 id="mission-title">YOU ARE A DETECTIVE!</h2>
-            <p class="mission-copy">Your mission is to explore the world, discover hidden clues and uncover the mystery of Duyghu. Every object has a secret. Find all five clues to solve the case!</p>
-            <p class="mission-good-luck">GOOD LUCK, DETECTIVE!</p>
-            <button class="adventure-button start-button" type="button" data-start-investigation>START INVESTIGATION <span aria-hidden="true">→</span></button>
-          </div>
-          <p class="character-caption"><span aria-hidden="true">◆</span> FIELD AGENT: DUYGHU</p>
-        </section>
-
-        <aside class="notebook-panel" id="detective-notebook" data-notebook hidden aria-labelledby="notebook-title">
-          <div class="notebook-heading">
-            <div><p>FIELD NOTES</p><h2 id="notebook-title">Detective notebook</h2></div>
-            <button class="notebook-close" type="button" data-notebook-close aria-label="Close notebook">×</button>
-          </div>
-          <p class="notebook-progress"><span data-notebook-count>0</span> OF 5 CLUES RECOVERED</p>
-          <ol class="notebook-list" data-notebook-list></ol>
-        </aside>
-
-        <section class="clue-screen" data-clue-screen hidden role="dialog" aria-modal="true" aria-labelledby="clue-title">
-          <article class="clue-card">
-            <div class="clue-card-heading">
-              <p class="story-kicker"><span></span><b data-clue-index>CLUE 1 OF 5</b></p>
-              <button class="notebook-close" type="button" data-clue-close aria-label="Close clue">×</button>
+        <section class="game-screen welcome-screen" data-welcome-screen>
+          <div class="welcome-sky">
+            <div class="welcome-stars" aria-label="Five golden stars">
+              <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
             </div>
-            <h2 id="clue-title" data-clue-title></h2>
-            <p class="clue-description" data-clue-description></p>
-            <button class="adventure-button" type="button" data-clue-close>CLOSE CLUE <span aria-hidden="true">×</span></button>
+            <div class="welcome-copy">
+              <h1>WELCOME TO DUYGHU'S ADVENTURE!</h1>
+              <p class="screen-kicker">YOUR MISSION:</p>
+              <p class="mission-copy">Collect all 5 golden stars to discover Duyghu's story. Collect gold coins along your journey, overcome obstacles and explore the world. Complete your adventure and reach the finish line!</p>
+              <ul class="mission-objectives">
+                <li>Collect all 5 golden stars.</li>
+                <li>Discover Duyghu's story.</li>
+                <li>Collect gold coins.</li>
+                <li>Avoid obstacles.</li>
+                <li>Reach the finish line.</li>
+              </ul>
+              <p class="controls-hint">MOVE: LEFT / RIGHT OR A / D | JUMP: SPACE OR UP ARROW</p>
+              <button type="button" class="pixel-button" data-play>LET'S PLAY! <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="game-screen story-popup" data-story-popup hidden role="dialog" aria-modal="true" aria-labelledby="story-popup-title">
+          <article class="story-card">
+            <div class="story-star">★</div>
+            <p class="screen-kicker" data-story-kicker>STAR 1 OF 5</p>
+            <h2 id="story-popup-title" data-story-title>EDUCATION</h2>
+            <p data-story-description>Duyghu studied at School No. 7 in Nakhchivan. Her adventure begins right here.</p>
+            <button type="button" class="pixel-button" data-story-continue>CONTINUE <span aria-hidden="true">→</span></button>
           </article>
         </section>
 
-        <section class="solved-screen" data-solved-screen aria-labelledby="solved-title" hidden>
-          <div class="solved-card">
-            <p class="story-kicker"><span></span> INVESTIGATION COMPLETE</p>
-            <h2 id="solved-title">MISSION COMPLETED!</h2>
-            <p>You discovered all 5 clues and uncovered the mystery of Duyghu!</p>
-            <button class="adventure-button" type="button" data-explore-again>PLAY AGAIN <span aria-hidden="true">↻</span></button>
+        <section class="game-screen pause-screen" data-pause-screen hidden>
+          <div class="overlay-card">
+            <p class="screen-kicker">ADVENTURE PAUSED</p>
+            <h2>TAKE A BREATH</h2>
+            <button type="button" class="pixel-button" data-resume>CONTINUE</button>
+            <button type="button" class="pixel-button secondary" data-restart>RESTART</button>
           </div>
         </section>
 
-        <div class="world-error" data-world-error role="alert" hidden>
-          <strong>3D world unavailable</strong>
-          <span data-world-error-message>Enable WebGL and reload to enter the investigation.</span>
-        </div>
-
-        <div class="mobile-controls" data-mobile-controls aria-label="Touch controls" hidden>
-          <div class="movement-pad">
-            <button type="button" data-move="forward" aria-label="Move up"><span class="control-arrow" aria-hidden="true">↑</span></button>
-            <button type="button" data-move="left" aria-label="Move left"><span class="control-arrow" aria-hidden="true">←</span></button>
-            <button type="button" data-move="back" aria-label="Move down"><span class="control-arrow" aria-hidden="true">↓</span></button>
-            <button type="button" data-move="right" aria-label="Move right"><span class="control-arrow" aria-hidden="true">→</span></button>
+        <section class="game-screen gameover-screen" data-gameover-screen hidden>
+          <div class="overlay-card">
+            <p class="screen-kicker">ALL LIVES LOST</p>
+            <h2>GAME OVER!</h2>
+            <p>Don't give up! Every adventure deserves another try.</p>
+            <button type="button" class="pixel-button" data-restart>RESTART</button>
           </div>
-          <div class="mobile-actions">
-            <button class="touch-interact touch-jump" type="button" data-jump><span aria-hidden="true">↑</span><b>JUMP</b></button>
-            <button class="touch-interact" type="button" data-touch-interact>INTERACT <kbd>E</kbd></button>
-          </div>
-        </div>
-      </div>
+        </section>
 
-      <div class="adventure-footer">
-        <p>WASD / ARROWS <span>MOVE</span><i></i> SPACE <span>JUMP</span><i></i> E <span>INTERACT</span></p>
-        <p data-game-state>CASE STATUS: <span>AWAITING INVESTIGATOR</span></p>
+        <section class="game-screen victory-screen" data-victory-screen hidden>
+          <canvas class="confetti-canvas" data-confetti-canvas width="960" height="540" aria-hidden="true"></canvas>
+          <div class="victory-card">
+            <p class="screen-kicker">MISSION COMPLETE</p>
+            <h2>CONGRATULATIONS!</h2>
+            <h3>YOU COMPLETED DUYGHU'S ADVENTURE!</h3>
+            <p>You collected all five stars, discovered Duyghu's story and completed the adventure!</p>
+            <div class="victory-stars" aria-label="Five golden stars">★ ★ ★ ★ ★</div>
+            <div class="victory-actions">
+              <button type="button" class="pixel-button" data-restart>PLAY AGAIN</button>
+              <a class="pixel-button secondary" href="index.html">BACK TO PORTFOLIO</a>
+            </div>
+          </div>
+        </section>
+
+        <div class="mobile-game-controls" data-mobile-controls aria-label="Touch controls" hidden>
+          <div class="touch-move">
+            <button type="button" data-touch-left aria-label="Move left">←</button>
+            <button type="button" data-touch-right aria-label="Move right">→</button>
+          </div>
+          <button type="button" class="touch-jump" data-touch-jump aria-label="Jump">↑<span>JUMP</span></button>
+        </div>
       </div>
     </section>
   </main>
