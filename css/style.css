@@ -773,6 +773,89 @@ h2 {
   color: var(--home-turquoise);
 }
 
+.projects-main {
+  flex: 1;
+  min-height: 0;
+}
+
+.projects-content {
+  max-width: none;
+  padding: 4.7rem 0 3.4rem;
+}
+
+.projects-main .eyebrow {
+  margin-bottom: 0.8rem;
+  color: var(--home-turquoise);
+}
+
+.projects-main h1 {
+  margin-bottom: 1.1rem;
+  background: linear-gradient(105deg, var(--home-white) 14%, var(--home-turquoise) 92%);
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(3.2rem, 7vw, 5.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+  -webkit-background-clip: text;
+}
+
+.projects-main .projects-summary {
+  max-width: 680px;
+  margin: 0;
+  color: var(--home-secondary);
+  font-size: 1.08rem;
+}
+
+.projects-main .project-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin-top: 2.5rem;
+}
+
+.projects-main .project-card {
+  min-height: 275px;
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  border-color: rgba(0, 229, 212, 0.28);
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, rgba(11, 36, 59, 0.94), rgba(8, 31, 51, 0.92));
+  box-shadow: 0 12px 30px rgba(1, 10, 20, 0.17);
+}
+
+.projects-main .project-card:hover {
+  border-color: rgba(0, 229, 212, 0.78);
+  box-shadow: 0 0 28px rgba(0, 229, 212, 0.14), 0 14px 34px rgba(1, 10, 20, 0.25);
+}
+
+.projects-main .project-card h2 {
+  margin: 0;
+  color: var(--home-white);
+  font-size: 1.12rem;
+}
+
+.projects-main .project-card p:not(.project-number) {
+  margin: 0;
+  color: var(--home-secondary);
+  font-size: 0.91rem;
+}
+
+.projects-main .project-number {
+  margin: 0 0 0.25rem;
+  color: var(--home-turquoise);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+}
+
+.projects-main .project-link {
+  min-height: 42px;
+  margin-top: auto;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.82rem;
+}
+
 .home-page :focus-visible {
   outline: 2px solid var(--home-turquoise);
   outline-offset: 4px;
@@ -858,6 +941,10 @@ h2 {
     height: 42px;
     flex-basis: 42px;
   }
+
+  .projects-main .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 700px) {
@@ -931,6 +1018,20 @@ h2 {
 
   .info-card {
     min-height: 105px;
+  }
+
+  .projects-content {
+    padding: 3.8rem 0 2.5rem;
+  }
+
+  .projects-main .project-grid {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+    margin-top: 1.8rem;
+  }
+
+  .projects-main .project-card {
+    min-height: 225px;
   }
 }
 

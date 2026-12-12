@@ -1,69 +1,25 @@
-:root {
-  --voxel-navy: #06182b;
-  --voxel-deep: #0b243b;
-  --voxel-turquoise: #00e5d4;
-  --voxel-cyan: #35dceb;
-  --voxel-white: #f4faff;
-  --voxel-muted: #b8ccda;
-  --voxel-panel: rgba(8, 29, 49, 0.94);
-  --voxel-line: rgba(53, 220, 235, 0.32);
-}
-
 .touch-jump {
   min-width: 108px;
   min-height: 76px;
 }
 
-.voxel-page {
-  min-height: 100vh;
-  color-scheme: dark;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(0, 229, 212, 0.1), transparent 34rem),
-    var(--voxel-navy);
-  color: var(--voxel-white);
-  font-family: "Segoe UI", "Aptos", Arial, sans-serif;
-}
-
-.voxel-page .site-header {
-  border-bottom: 1px solid rgba(184, 204, 218, 0.13);
-  background: rgba(6, 24, 43, 0.92);
-}
-
-.voxel-page .navigation {
-  min-height: 72px;
-}
-
-.voxel-page .brand {
-  color: var(--voxel-white);
-  font-family: inherit;
-}
-
-.voxel-page .navigation-links a {
-  color: var(--voxel-muted);
-  font-family: inherit;
-}
-
-.voxel-page .navigation-links a:hover,
-.voxel-page .navigation-links a[aria-current="page"] {
-  color: var(--voxel-turquoise);
-}
-
-.voxel-page .site-footer {
-  border-top-color: rgba(184, 204, 218, 0.13);
-  color: var(--voxel-muted);
-  font-family: inherit;
-}
-
 .adventure-main {
-  width: min(100% - 3rem, 1280px);
+  min-width: 0;
   flex: 1;
-  margin: 0 auto;
   padding: clamp(0.8rem, 2vw, 1.5rem) 0;
   display: flex;
   align-items: center;
 }
 
 .adventure-game {
+  --voxel-navy: var(--home-navy);
+  --voxel-deep: var(--home-blue);
+  --voxel-turquoise: var(--home-turquoise);
+  --voxel-cyan: var(--home-cyan);
+  --voxel-white: var(--home-white);
+  --voxel-muted: var(--home-secondary);
+  --voxel-panel: var(--home-blue);
+  --voxel-line: var(--home-cyan);
   width: 100%;
   min-width: 0;
 }
@@ -930,11 +886,6 @@
   background: var(--voxel-turquoise);
 }
 
-.voxel-page :focus-visible {
-  outline: 2px solid var(--voxel-turquoise);
-  outline-offset: 3px;
-}
-
 @keyframes panel-arrive {
   from { opacity: 0; transform: translateY(16px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -946,20 +897,7 @@
 }
 
 @media (max-width: 760px) {
-  .voxel-page .navigation {
-    width: calc(100% - 2rem);
-    min-height: 68px;
-    flex-wrap: wrap;
-    padding: 0.55rem 0 0;
-  }
-
-  .voxel-page .navigation-links {
-    gap: clamp(1.2rem, 7vw, 2rem);
-    padding-bottom: 0.55rem;
-  }
-
   .adventure-main {
-    width: calc(100% - 1.5rem);
     padding: 0.75rem 0 1rem;
   }
 
@@ -1049,10 +987,6 @@
 }
 
 @media (max-width: 420px) {
-  .adventure-main {
-    width: calc(100% - 1rem);
-  }
-
   .case-brand {
     gap: 0.45rem;
     font-size: 0.53rem;
