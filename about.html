@@ -32,7 +32,7 @@
           <span>VOXEL CASE FILE <b>05</b></span>
         </div>
         <div class="game-tools">
-          <p class="clue-counter" aria-live="polite"><span data-clue-count>0</span><span aria-hidden="true">/5</span> CLUES FOUND</p>
+          <p class="clue-counter" aria-live="polite"><span data-clue-count>0</span><span aria-hidden="true">/5</span> CLUES DISCOVERED</p>
           <button class="hud-button notebook-toggle" type="button" data-notebook-toggle hidden aria-expanded="false" aria-controls="detective-notebook">
             <span aria-hidden="true">▤</span> NOTEBOOK
           </button>
@@ -43,7 +43,7 @@
       </div>
 
       <div class="world-stage">
-        <div class="world-canvas" data-voxel-world role="img" aria-label="A three-dimensional voxel detective world with a headquarters, library, computer room and secret investigation room"></div>
+        <div class="world-canvas" data-voxel-world role="img" aria-label="An isometric neon voxel learning hub with piano, study, achievement, university and future-career rooms"></div>
         <div class="world-atmosphere" aria-hidden="true"></div>
 
         <div class="location-tag" data-location-tag><span></span><b data-location-name>DETECTIVE HEADQUARTERS</b></div>
@@ -81,12 +81,24 @@
           <ol class="notebook-list" data-notebook-list></ol>
         </aside>
 
+        <section class="clue-screen" data-clue-screen hidden role="dialog" aria-modal="true" aria-labelledby="clue-title">
+          <article class="clue-card">
+            <div class="clue-card-heading">
+              <p class="story-kicker"><span></span><b data-clue-index>CLUE 1 OF 5</b></p>
+              <button class="notebook-close" type="button" data-clue-close aria-label="Close clue">×</button>
+            </div>
+            <h2 id="clue-title" data-clue-title></h2>
+            <p class="clue-description" data-clue-description></p>
+            <button class="adventure-button" type="button" data-clue-close>CLOSE CLUE <span aria-hidden="true">×</span></button>
+          </article>
+        </section>
+
         <section class="solved-screen" data-solved-screen aria-labelledby="solved-title" hidden>
           <div class="solved-card">
             <p class="story-kicker"><span></span> INVESTIGATION COMPLETE</p>
-            <h2 id="solved-title">CASE SOLVED</h2>
-            <p>All five clues are in your notebook. Excellent detective work.</p>
-            <button class="adventure-button" type="button" data-explore-again>EXPLORE AGAIN <span aria-hidden="true">↻</span></button>
+            <h2 id="solved-title">MISSION COMPLETED!</h2>
+            <p>You discovered all 5 clues and uncovered the mystery of Duyghu!</p>
+            <button class="adventure-button" type="button" data-explore-again>PLAY AGAIN <span aria-hidden="true">↻</span></button>
           </div>
         </section>
 
@@ -97,13 +109,13 @@
 
         <div class="mobile-controls" data-mobile-controls aria-label="Touch controls" hidden>
           <div class="movement-pad">
-            <button type="button" data-move="forward" aria-label="Move up"><span class="control-arrow" aria-hidden="true">↑</span><span class="control-label">UP</span></button>
-            <button type="button" data-move="left" aria-label="Move left"><span class="control-arrow" aria-hidden="true">←</span><span class="control-label">LEFT</span></button>
-            <button type="button" data-move="back" aria-label="Move down"><span class="control-arrow" aria-hidden="true">↓</span><span class="control-label">DOWN</span></button>
-            <button type="button" data-move="right" aria-label="Move right"><span class="control-arrow" aria-hidden="true">→</span><span class="control-label">RIGHT</span></button>
+            <button type="button" data-move="forward" aria-label="Move up"><span class="control-arrow" aria-hidden="true">↑</span></button>
+            <button type="button" data-move="left" aria-label="Move left"><span class="control-arrow" aria-hidden="true">←</span></button>
+            <button type="button" data-move="back" aria-label="Move down"><span class="control-arrow" aria-hidden="true">↓</span></button>
+            <button type="button" data-move="right" aria-label="Move right"><span class="control-arrow" aria-hidden="true">→</span></button>
           </div>
           <div class="mobile-actions">
-            <button class="touch-interact touch-jump" type="button" data-jump>JUMP <kbd>SPACE</kbd></button>
+            <button class="touch-interact touch-jump" type="button" data-jump><span aria-hidden="true">↑</span><b>JUMP</b></button>
             <button class="touch-interact" type="button" data-touch-interact>INTERACT <kbd>E</kbd></button>
           </div>
         </div>

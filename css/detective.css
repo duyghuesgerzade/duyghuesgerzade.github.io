@@ -9,6 +9,11 @@
   --voxel-line: rgba(53, 220, 235, 0.32);
 }
 
+.touch-jump {
+  min-width: 108px;
+  min-height: 76px;
+}
+
 .voxel-page {
   min-height: 100vh;
   color-scheme: dark;
@@ -201,8 +206,8 @@
   z-index: -1;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(6, 24, 43, 0.46), transparent 18%, transparent 76%, rgba(6, 24, 43, 0.44)),
-    radial-gradient(ellipse at center, transparent 48%, rgba(3, 14, 26, 0.43));
+    linear-gradient(180deg, rgba(6, 24, 43, 0.12), transparent 18%, transparent 76%, rgba(6, 24, 43, 0.1)),
+    radial-gradient(ellipse at center, transparent 56%, rgba(3, 14, 26, 0.2));
   pointer-events: none;
 }
 
@@ -316,6 +321,7 @@
 }
 
 .story-screen,
+.clue-screen,
 .solved-screen {
   position: absolute;
   z-index: 6;
@@ -332,6 +338,7 @@
 }
 
 .story-screen[hidden],
+.clue-screen[hidden],
 .solved-screen[hidden],
 .notebook-panel[hidden],
 .mobile-controls[hidden],
@@ -678,6 +685,64 @@
   line-height: 1.65;
 }
 
+.clue-screen {
+  z-index: 10;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(11, 36, 59, 0.72), rgba(3, 15, 27, 0.86)),
+    rgba(3, 15, 27, 0.72);
+  backdrop-filter: blur(7px);
+}
+
+.clue-card {
+  width: min(100%, 590px);
+  padding: clamp(1.35rem, 4vw, 2.4rem);
+  border: 1px solid rgba(53, 220, 235, 0.7);
+  border-radius: 0.85rem;
+  background:
+    linear-gradient(145deg, rgba(13, 43, 69, 0.98), rgba(6, 24, 43, 0.98)),
+    var(--voxel-deep);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.58),
+    0 0 38px rgba(0, 229, 212, 0.2),
+    inset 0 0 0 1px rgba(244, 250, 255, 0.04);
+  animation: panel-arrive 360ms cubic-bezier(0.2, 0.75, 0.28, 1) both;
+}
+
+.clue-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.clue-card-heading .story-kicker {
+  align-items: center;
+  margin-bottom: 1.15rem;
+}
+
+.clue-card h2 {
+  margin: 0;
+  background: linear-gradient(100deg, #f4faff 10%, #b8fff6 56%, #35dceb 100%);
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  -webkit-background-clip: text;
+}
+
+.clue-description {
+  margin: 1rem 0 1.6rem;
+  color: var(--voxel-muted);
+  font-size: clamp(1rem, 2vw, 1.12rem);
+  line-height: 1.8;
+}
+
+.clue-card > .adventure-button {
+  min-width: 220px;
+}
+
 .mobile-controls {
   position: absolute;
   z-index: 4;
@@ -706,7 +771,7 @@
   bottom: 0;
   display: flex;
   align-items: flex-end;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: 0.45rem;
   pointer-events: auto;
 }
@@ -728,7 +793,6 @@
   align-items: center;
   flex-direction: column;
   justify-content: center;
-  gap: 0.08rem;
   border-color: rgba(53, 220, 235, 0.78);
   background: linear-gradient(145deg, rgba(16, 50, 78, 0.96), rgba(6, 24, 43, 0.94));
   font: 700 1.1rem "Segoe UI", Arial, sans-serif;
@@ -736,7 +800,7 @@
 
 .control-arrow {
   color: var(--voxel-turquoise);
-  font-size: 1.55rem;
+  font-size: 1.85rem;
   line-height: 1;
 }
 
@@ -768,13 +832,28 @@
 }
 
 .touch-jump {
-  min-width: 118px;
-  min-height: 58px;
+  min-width: 124px;
+  min-height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0;
   border-color: rgba(0, 229, 212, 0.9);
   background: linear-gradient(135deg, rgba(0, 229, 212, 0.94), rgba(53, 220, 235, 0.88));
   box-shadow: 0 0 20px rgba(0, 229, 212, 0.28);
   color: var(--voxel-navy);
   font-size: 0.78rem;
+}
+
+.touch-jump span {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.touch-jump b {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
 }
 
 .movement-pad button:active,

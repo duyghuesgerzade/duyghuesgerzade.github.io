@@ -12,6 +12,7 @@
   const journeyScreen = element("[data-journey-screen]");
   const missionScreen = element("[data-mission-screen]");
   const solvedScreen = element("[data-solved-screen]");
+  const clueScreen = element("[data-clue-screen]");
   const notebook = element("[data-notebook]");
   const notebookToggle = element("[data-notebook-toggle]");
   const mobileControls = element("[data-mobile-controls]");
@@ -24,6 +25,9 @@
   const notebookCount = element("[data-notebook-count]");
   const notebookList = element("[data-notebook-list]");
   const locationName = element("[data-location-name]");
+  const clueIndex = element("[data-clue-index]");
+  const clueTitle = element("[data-clue-title]");
+  const clueDescription = element("[data-clue-description]");
 
   const clues = [
     {
@@ -91,7 +95,8 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(colors.navy);
-  scene.fog = new THREE.Fog(colors.navy, 34, 78);
+  scene.fog = new THREE.Fog(colors.navy, 62, 120);
+  let activeSceneGroup = null;
 
   const camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.1, 140);
   try {
@@ -113,18 +118,19 @@
   const materialCache = new Map();
   const colliders = [];
   const interactables = [];
-  const clueMarkers = new Map();
   const particles = [];
   const foundClues = new Set();
+  const viewedClues = new Set();
   const heldKeys = new Set();
-  const playerPosition = new THREE.Vector3(0, 0, 7.4);
+  const playerPosition = new THREE.Vector3(0, 0, 0);
   const matrixHelper = new THREE.Object3D();
-  const bounds = { minX: -17.25, maxX: 17.25, minZ: -22.25, maxZ: 11.25 };
+  const bounds = { minX: -16.1, maxX: 16.1, minZ: -10.7, maxZ: 10.6 };
   const clock = new THREE.Clock();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let player;
   let parts;
   let currentInteraction = null;
+  let activeClue = null;
   let gameStarted = false;
   let notebookOpen = false;
   let gamePhase = "journey";
@@ -174,7 +180,7 @@
     mesh.position.set(x, y, z);
     mesh.castShadow = options.castShadow !== false;
     mesh.receiveShadow = options.receiveShadow !== false;
-    (options.parent || scene).add(mesh);
+    (options.parent || activeSceneGroup || scene).add(mesh);
     if (options.blocking) {
       colliders.push({ x, z, halfX: width / 2, halfZ: depth / 2 });
     }
@@ -184,7 +190,7 @@
   const pointLight = (x, y, z, color, intensity, distance) => {
     const light = new THREE.PointLight(color, intensity, distance, 2);
     light.position.set(x, y, z);
-    scene.add(light);
+    (activeSceneGroup || scene).add(light);
     return light;
   };
 
@@ -196,7 +202,7 @@
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    (activeSceneGroup || scene).add(mesh);
     return mesh;
   };
 
@@ -225,7 +231,10 @@
     );
     mesh.position.set(x, y, z);
     mesh.rotation.y = Math.PI;
-    scene.add(mesh);
+    if (activeSceneGroup && activeSceneGroup.scale.x < 0) {
+      mesh.scale.x = -1;
+    }
+    (activeSceneGroup || scene).add(mesh);
     return mesh;
   };
 
@@ -270,12 +279,6 @@
     block(center, 0.2, z, length, 0.4, 0.78, colors.blue, { emissive: colors.aqua, emissiveIntensity: 0.025 });
   };
 
-  const addPillar = (x, z) => {
-    block(x, 2.4, z, 0.8, 4.8, 0.8, colors.deep);
-    block(x, 4.65, z, 0.9, 0.22, 0.9, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.12 });
-    block(x, 0.32, z, 0.88, 0.22, 0.88, colors.blue, { emissive: colors.aqua, emissiveIntensity: 0.08 });
-  };
-
   const addDesk = (x, z, width, depth, tint = colors.mid) => {
     block(x, 0.83, z, width, 0.24, depth, tint, { emissive: colors.cyan, emissiveIntensity: 0.025 });
     block(x - width * 0.38, 0.38, z, 0.18, 0.72, depth * 0.8, colors.deep);
@@ -309,31 +312,11 @@
     interactables.push({
       id,
       label,
-      x,
+      x: activeSceneGroup && activeSceneGroup.scale.x < 0 ? -x : x,
       z,
       action,
-      marker: options.marker || null,
       dynamicLabel: options.dynamicLabel || null
     });
-  };
-
-  const marker = (id, x, y, z, color = colors.aqua) => {
-    const group = new THREE.Group();
-    group.position.set(x, y, z);
-    group.userData.baseY = y;
-    scene.add(group);
-    block(0, 0.42, 0, 0.24, 0.24, 0.24, color, {
-      parent: group,
-      emissive: color,
-      emissiveIntensity: 0.8
-    });
-    block(0, 0.72, 0, 0.13, 0.13, 0.13, colors.cyan, {
-      parent: group,
-      emissive: colors.cyan,
-      emissiveIntensity: 0.9
-    });
-    clueMarkers.set(id, group);
-    return group;
   };
 
   const addBook = (x, y, z, color = colors.cyan) => {
@@ -342,272 +325,311 @@
     block(x + 0.09, y + 0.1, z - 0.02, 0.025, 0.13, 0.52, colors.aqua);
   };
 
-  const createDoor = (x, z, orientation, width) => {
-    const group = new THREE.Group();
-    const height = 3.9;
-    const thickness = 0.42;
-    let panel;
-    if (orientation === "x") {
-      group.position.set(x, 0, z - width / 2);
-      panel = new THREE.Mesh(
-        getGeometry(thickness, height, width),
-        getMaterial(colors.deep, { emissive: colors.cyan, emissiveIntensity: 0.035, metalness: 0.28 })
-      );
-      panel.position.set(0, height / 2, width / 2);
-      group.add(panel);
-      block(0, height / 2, 0.18, 0.11, height - 0.18, 0.13, colors.cyan, {
-        parent: group,
-        emissive: colors.aqua,
-        emissiveIntensity: 0.4
-      });
-      block(0, height - 0.2, width / 2, 0.11, 0.11, width - 0.16, colors.cyan, {
-        parent: group,
-        emissive: colors.aqua,
-        emissiveIntensity: 0.35
-      });
-    } else {
-      group.position.set(x - width / 2, 0, z);
-      panel = new THREE.Mesh(
-        getGeometry(width, height, thickness),
-        getMaterial(colors.deep, { emissive: colors.cyan, emissiveIntensity: 0.04, metalness: 0.28 })
-      );
-      panel.position.set(width / 2, height / 2, 0);
-      group.add(panel);
-      block(width / 2, height - 0.2, 0, width - 0.16, 0.11, 0.11, colors.cyan, {
-        parent: group,
-        emissive: colors.aqua,
-        emissiveIntensity: 0.35
-      });
-      block(0.18, height / 2, 0, 0.11, height - 0.18, 0.11, colors.cyan, {
-        parent: group,
-        emissive: colors.aqua,
-        emissiveIntensity: 0.4
-      });
-    }
-    const plate = new THREE.Mesh(
-      getGeometry(0.34, 0.52, 0.12),
-      getMaterial(colors.aqua, {
-        emissive: colors.aqua,
-        emissiveIntensity: 0.62
-      })
-    );
-    if (orientation === "x") {
-      plate.position.set(-0.25, 1.85, width * 0.68);
-    } else {
-      plate.position.set(width * 0.68, 1.85, -0.25);
-    }
-    group.add(plate);
-    scene.add(group);
-    group.rotation.y = orientation === "x" ? -Math.PI * 0.48 : Math.PI * 0.48;
+  const addPlant = (x, z, foliage = colors.green) => {
+    block(x, 0.34, z, 0.58, 0.64, 0.58, colors.purple);
+    block(x, 0.7, z, 0.66, 0.12, 0.66, colors.lavender);
+    block(x, 1.2, z, 0.32, 0.9, 0.32, colors.hairLight);
+    block(x, 1.72, z, 0.82, 0.65, 0.78, foliage, { emissive: foliage, emissiveIntensity: 0.05 });
+    block(x - 0.38, 1.56, z + 0.12, 0.42, 0.42, 0.4, foliage);
+    block(x + 0.35, 1.9, z - 0.1, 0.4, 0.44, 0.42, foliage);
   };
 
-  const buildLibrary = () => {
-    addShelf(-15, -9.4, 4.2, 3.6);
-    addShelf(-9.5, -9.4, 3.8, 3.6);
-    addShelf(-17, 7.6, 2.5, 3.1);
-    addDesk(-12.2, -4.7, 2.15, 1.2, colors.purple);
-    addBook(-12.48, 1.01, -4.7, colors.coral);
-    addBook(-11.98, 1.2, -4.73, colors.green);
-    block(-12.85, 0.98, -4.64, 0.42, 0.08, 0.55, colors.lavender);
-    block(-12.85, 1.03, -4.64, 0.32, 0.025, 0.43, colors.light);
-    [colors.gold, colors.pink, colors.green].forEach((color, index) => {
-      const pencil = block(-11.72 + index * 0.15, 1.18, -4.53, 0.09, 0.52, 0.09, color);
-      pencil.rotation.z = (index - 1) * 0.08;
-      block(-11.72 + index * 0.15, 1.46, -4.53, 0.09, 0.08, 0.09, colors.light);
+  const addDeskLamp = (x, z, color = colors.gold) => {
+    block(x, 1.03, z, 0.13, 0.08, 0.13, colors.deep);
+    block(x, 1.47, z, 0.09, 0.82, 0.09, colors.light);
+    const arm = block(x + 0.27, 1.82, z, 0.62, 0.09, 0.09, colors.light);
+    arm.rotation.z = -0.55;
+    block(x + 0.49, 1.63, z, 0.48, 0.28, 0.42, color, {
+      emissive: color,
+      emissiveIntensity: 0.5
     });
-
-    block(-15.3, 2.15, -6.02, 2.15, 1.55, 0.16, colors.purple);
-    block(-15.3, 2.15, -6.12, 1.91, 1.31, 0.08, colors.emerald);
-    const seven = block(-15.3, 1.87, -6.18, 0.12, 0.58, 0.07, colors.cyan);
-    seven.rotation.z = 0.55;
-    textPanel(-15.3, 2.62, -6.18, 1.72, 0.3, ["SCHOOL NO. 7"]);
-
-    const schoolMarker = marker("school", -12.2, 1.55, -4.7, colors.pink);
-    addInteractable("school", "School books and notebooks", -12.2, -3.2, () => collectClue("school"), {
-      marker: schoolMarker,
-      dynamicLabel: () => (foundClues.has("school") ? null : "School books and notebooks")
-    });
-
-    addDesk(-12.8, 2, 3.8, 1.8);
-    block(-12.8, 1.06, 2, 0.34, 0.25, 0.32, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.25 });
-    block(-17.2, 0.48, -1.2, 0.48, 0.9, 0.48, colors.mid);
+    pointLight(x + 0.4, 1.65, z - 0.2, color, 0.8, 4.5);
   };
 
-  const buildHeadquarters = () => {
-    addDesk(0, 1.7, 4.8, 2, colors.blue);
-    block(0, 1.1, 0.7, 1.05, 0.34, 0.68, colors.purple, { emissive: colors.cyan, emissiveIntensity: 0.08 });
-    block(0, 1.35, 0.7, 0.55, 0.11, 0.33, colors.green, { emissive: colors.green, emissiveIntensity: 0.65 });
+  const addWindow = (x, z) => {
+    block(x, 3.25, z, 3.2, 1.65, 0.16, colors.deep);
+    block(x, 3.25, z - 0.1, 2.88, 1.34, 0.08, colors.blue, {
+      emissive: colors.cyan,
+      emissiveIntensity: 0.16
+    });
+    block(x, 3.25, z - 0.16, 0.09, 1.37, 0.06, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.28 });
+    block(x, 3.25, z - 0.17, 2.94, 0.09, 0.06, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.28 });
+  };
 
-    const seatColors = [colors.purple, colors.coral, colors.green, colors.gold, colors.blue];
-    let seatIndex = 0;
-    for (let x = -4; x <= 4; x += 2) {
-      block(x, 0.55, -4.1, 1.1, 1.1, 0.72, seatColors[seatIndex]);
-      block(x, 1.18, -4.1, 1.18, 0.14, 0.8, seatIndex % 2 ? colors.lavender : colors.cyan);
-      seatIndex += 1;
-    }
-    block(3.4, 0.28, -5.2, 2.55, 0.3, 0.92, colors.purple);
-    block(3.4, 0.92, -5.2, 2.45, 1.02, 0.8, colors.deep);
-    block(3.4, 1.48, -5.2, 2.68, 0.14, 0.98, colors.lavender);
-    block(3.4, 1.34, -5.63, 2.3, 0.16, 0.1, colors.gold);
-    for (let index = 0; index < 14; index += 1) {
-      const keyX = 2.38 + index * 0.157;
-      block(keyX, 1.62, -5.43, 0.145, 0.12, 0.38, colors.white);
-      if (index < 13 && index % 7 !== 2 && index % 7 !== 6) {
-        block(keyX + 0.075, 1.72, -5.22, 0.085, 0.12, 0.2, colors.navy);
+  const buildPianoStation = () => {
+    block(-11, 0.035, 6.3, 9.2, 0.05, 7.1, colors.purple, {
+      opacity: 0.28,
+      emissive: colors.purple,
+      emissiveIntensity: 0.12,
+      castShadow: false,
+      receiveShadow: false
+    });
+    addShelf(-15.1, 8.6, 2.2, 2.6);
+    block(-11, 0.38, 6.2, 3.55, 0.42, 1.85, colors.deep);
+    block(-11, 0.93, 6.1, 3.55, 0.82, 1.72, colors.navy);
+    block(-11, 1.38, 6.1, 3.78, 0.16, 1.9, colors.lavender);
+    block(-11, 1.49, 5.31, 3.15, 0.1, 0.25, colors.gold);
+    for (let key = 0; key < 22; key += 1) {
+      const keyX = -12.54 + key * 0.147;
+      block(keyX, 1.55, 5.28, 0.136, 0.14, 0.46, colors.white);
+      if (key < 21 && key % 7 !== 2 && key % 7 !== 6) {
+        block(keyX + 0.072, 1.64, 5.03, 0.078, 0.13, 0.22, colors.navy);
       }
     }
-    block(3.4, 1.78, -4.82, 0.16, 0.48, 0.16, colors.blue);
-    block(3.4, 2.03, -4.85, 1.04, 0.62, 0.14, colors.gold);
-    block(3.4, 2.03, -4.94, 0.72, 0.38, 0.06, colors.light);
-    textPanel(3.4, 2.03, -4.98, 0.65, 0.28, ["SONATA"], "#10324E");
-    block(3.4, 0.48, -3.76, 1.35, 0.16, 0.66, colors.deep);
-    block(2.87, 0.25, -3.76, 0.12, 0.35, 0.12, colors.mid);
-    block(3.93, 0.25, -3.76, 0.12, 0.35, 0.12, colors.mid);
-    const pianoMarker = marker("piano", 3.4, 2.38, -5.2);
-    addInteractable("piano", "Play the piano", 3.4, -7.2, () => collectClue("piano"), {
-      marker: pianoMarker,
+    const openLid = block(-11, 2.12, 6.85, 3.2, 0.12, 1.32, colors.purple);
+    openLid.rotation.x = -0.48;
+    block(-12.42, 0.43, 6.86, 0.14, 0.82, 0.14, colors.deep);
+    block(-9.58, 0.43, 6.86, 0.14, 0.82, 0.14, colors.deep);
+    block(-11, 0.48, 3.55, 1.55, 0.18, 0.72, colors.deep);
+    block(-11.58, 0.25, 3.55, 0.12, 0.42, 0.12, colors.blue);
+    block(-10.42, 0.25, 3.55, 0.12, 0.42, 0.12, colors.blue);
+    block(-11, 1.75, 7.25, 0.15, 0.38, 0.12, colors.gold);
+    block(-11, 2.02, 7.25, 0.92, 0.58, 0.1, colors.light);
+    block(-11, 2.04, 7.18, 0.72, 0.38, 0.04, colors.white);
+    addDeskLamp(-13.1, 6.2, colors.gold);
+    addPlant(-7.3, 8.8, colors.green);
+    pointLight(-11, 3.1, 6, colors.pink, 1.7, 9);
+    addInteractable("piano", "Play the piano", -11, 3.92, () => collectClue("piano"), {
       dynamicLabel: () => (foundClues.has("piano") ? null : "Play the piano")
     });
+  };
 
-    block(-4.4, 2.65, -11.12, 3.4, 2.2, 0.34, colors.purple, { emissive: colors.cyan, emissiveIntensity: 0.07 });
-    block(-4.4, 2.65, -11.32, 3.1, 1.84, 0.08, colors.emerald);
-    textPanel(-4.4, 2.65, -11.38, 2.6, 1.2, ["CASE MAP", "INVESTIGATION"]);
-    for (let index = 0; index < 6; index += 1) {
-      block(-5.55 + index * 0.46, 2.1 + (index % 2) * 0.42, -11.4, 0.18, 0.15, 0.08, index % 2 ? colors.gold : colors.pink, {
-        emissive: index % 2 ? colors.gold : colors.pink,
-        emissiveIntensity: 0.28
-      });
-    }
-    block(0, 1.65, -10.62, 2.1, 2, 0.28, colors.purple);
-    block(0, 1.65, -10.79, 1.82, 1.72, 0.08, colors.light);
-    block(0, 2.4, -10.85, 1.48, 0.12, 0.06, colors.gold);
-    textPanel(0, 1.91, -10.86, 1.5, 0.76, ["DİM SCORE", "656.5"], "#0B243B");
-    const medalSeal = cylinder(-0.63, 1.16, -10.88, 0.16, 0.16, 0.08, colors.gold, 10);
-    medalSeal.rotation.x = Math.PI / 2;
-    block(-0.63, 0.95, -10.86, 0.12, 0.27, 0.06, colors.coral);
+  const buildStudyStation = () => {
+    block(0, 0.035, 6.3, 10.1, 0.05, 7.1, colors.blue, {
+      opacity: 0.22,
+      emissive: colors.cyan,
+      emissiveIntensity: 0.08,
+      castShadow: false,
+      receiveShadow: false
+    });
+    addPlant(-4.3, 7.5, colors.green);
+    addShelf(4.3, 8.8, 2.15, 2.9);
+    block(0, 2.5, 9.78, 4.45, 2.4, 0.25, colors.coral, { emissive: colors.gold, emissiveIntensity: 0.08 });
+    block(0, 2.5, 9.59, 4.08, 2.05, 0.12, colors.emerald);
+    block(-0.82, 2.52, 9.5, 1.1, 0.11, 0.08, colors.light);
+    block(0.82, 2.5, 9.5, 0.12, 1.03, 0.08, colors.light);
+    block(0, 2.98, 9.5, 2.02, 0.1, 0.08, colors.light);
+    block(0, 0.88, 5.52, 5.2, 0.24, 1.82, colors.coral);
+    block(-1.88, 0.4, 5.52, 0.2, 0.82, 1.52, colors.deep);
+    block(1.88, 0.4, 5.52, 0.2, 0.82, 1.52, colors.deep);
+    addBook(-0.8, 1.08, 5.42, colors.pink);
+    addBook(-0.36, 1.22, 5.39, colors.cyan);
+    addBook(0.12, 1.08, 5.42, colors.green);
+    block(1.15, 1.03, 5.34, 0.9, 0.05, 0.62, colors.white);
+    block(1.15, 1.07, 5.34, 0.035, 0.02, 0.52, colors.light);
+    block(1.15, 1.07, 5.34, 0.76, 0.02, 0.035, colors.light);
+    [colors.gold, colors.pink, colors.green].forEach((color, index) => {
+      const pencil = block(-1.7 + index * 0.15, 1.22, 5.5, 0.08, 0.48, 0.08, color);
+      pencil.rotation.z = (index - 1) * 0.08;
+    });
+    addDeskLamp(2.05, 5.7, colors.gold);
+    block(0, 0.52, 3.82, 1.1, 1.0, 0.66, colors.purple);
+    block(0, 1.12, 3.82, 1.2, 0.14, 0.75, colors.lavender);
+    addInteractable("school", "School books and notebooks", 0, 3.54, () => collectClue("school"), {
+      dynamicLabel: () => (foundClues.has("school") ? null : "School books and notebooks")
+    });
+    pointLight(0, 3.2, 6.2, colors.cyan, 1.5, 8);
+  };
 
-    block(2.15, 0.36, -10.1, 1.05, 0.68, 0.95, colors.purple);
-    block(2.15, 0.78, -10.1, 0.75, 0.16, 0.7, colors.gold);
-    cylinder(2.15, 1.24, -10.1, 0.36, 0.19, 0.62, colors.gold, 8);
-    cylinder(2.15, 0.91, -10.1, 0.1, 0.1, 0.14, colors.gold, 8);
-    block(1.82, 1.28, -10.1, 0.11, 0.34, 0.12, colors.gold);
-    block(2.48, 1.28, -10.1, 0.11, 0.34, 0.12, colors.gold);
-    const examMarker = marker("exam", 0, 2.8, -10.62, colors.gold);
-    addInteractable("exam", "Read the DİM certificate", 0, -12.1, () => collectClue("exam"), {
-      marker: examMarker,
+  const buildAchievementStation = () => {
+    block(11, 0.035, 6.3, 9.2, 0.05, 7.1, colors.purple, {
+      opacity: 0.28,
+      emissive: colors.pink,
+      emissiveIntensity: 0.1,
+      castShadow: false,
+      receiveShadow: false
+    });
+    addShelf(15.1, 8.6, 2.2, 2.6);
+    block(9.1, 0.58, 5.75, 1.8, 1.16, 1.34, colors.deep);
+    block(9.1, 1.2, 5.75, 1.95, 0.18, 1.46, colors.gold, { emissive: colors.gold, emissiveIntensity: 0.18 });
+    cylinder(9.1, 1.98, 5.75, 0.42, 0.23, 0.82, colors.gold, 8);
+    cylinder(9.1, 1.54, 5.75, 0.11, 0.11, 0.18, colors.gold, 8);
+    block(8.7, 2.03, 5.75, 0.12, 0.52, 0.15, colors.gold);
+    block(9.5, 2.03, 5.75, 0.12, 0.52, 0.15, colors.gold);
+    block(9.1, 2.45, 5.75, 0.34, 0.16, 0.15, colors.gold);
+    block(12.75, 0.58, 6.0, 2.05, 1.16, 1.24, colors.purple);
+    block(12.75, 2.35, 8.95, 2.3, 1.7, 0.22, colors.gold);
+    block(12.75, 2.35, 8.78, 2.03, 1.42, 0.08, colors.light);
+    block(12.75, 2.82, 8.71, 1.35, 0.12, 0.06, colors.blue);
+    block(12.75, 2.5, 8.71, 1.45, 0.06, 0.06, colors.coral);
+    block(12.75, 2.17, 8.71, 1.28, 0.06, 0.06, colors.cyan);
+    cylinder(13.35, 1.9, 8.7, 0.19, 0.19, 0.08, colors.coral, 8);
+    block(13.35, 1.57, 8.7, 0.08, 0.45, 0.07, colors.coral);
+    block(10.9, 0.45, 8.1, 0.92, 0.9, 0.4, colors.deep);
+    block(10.9, 1.05, 8.1, 1.08, 0.16, 0.5, colors.gold);
+    cylinder(10.9, 1.54, 8.1, 0.25, 0.18, 0.52, colors.gold, 8);
+    block(10.9, 1.54, 8.1, 0.18, 0.58, 0.18, colors.gold);
+    const ribbon = block(10.9, 1.45, 8.43, 0.42, 0.24, 0.08, colors.coral);
+    ribbon.rotation.z = -0.55;
+    block(10.9, 0.28, 3.78, 1.1, 0.5, 0.7, colors.deep);
+    addInteractable("exam", "Read the DİM certificate", 11, 3.58, () => collectClue("exam"), {
       dynamicLabel: () => (foundClues.has("exam") ? null : "Read the DİM certificate")
     });
-
-    addDesk(-3.5, 5.2, 2.1, 1.4, colors.purple);
-    block(-3.5, 1.35, 5.2, 0.42, 0.44, 0.36, colors.green, { emissive: colors.aqua, emissiveIntensity: 0.28 });
-    block(0, 0.8, -8.25, 1.7, 1.6, 0.5, colors.purple);
-    block(-0.55, 1.65, -8.25, 0.1, 0.1, 0.1, colors.gold, { emissive: colors.gold, emissiveIntensity: 0.5 });
+    pointLight(11, 3.2, 6.5, colors.gold, 1.8, 9);
   };
 
-  const buildComputerRoom = () => {
-    [-16, -12, -8].forEach((z, index) => {
-      const rackColor = [colors.blue, colors.emerald, colors.purple][index];
-      block(15.1, 1.7, z, 2.3, 3.4, 1.15, rackColor);
-      for (let shelf = 0; shelf < 3; shelf += 1) {
-        block(15.1, 2.55 - shelf * 0.78, z - 0.61, 2.04, 0.12, 0.08, shelf % 2 ? colors.lavender : colors.cyan);
-        for (let light = 0; light < 5; light += 1) {
-          block(14.38 + light * 0.36, 2.23 - shelf * 0.78, z - 0.66, 0.08, 0.08, 0.06, light % 2 ? colors.green : colors.gold, {
-            emissive: light % 2 ? colors.green : colors.gold,
-            emissiveIntensity: 0.5
-          });
-        }
-      }
+  const buildUniversityStation = () => {
+    block(-10, 0.035, -6.3, 12.2, 0.05, 7.1, colors.blue, {
+      opacity: 0.24,
+      emissive: colors.cyan,
+      emissiveIntensity: 0.08,
+      castShadow: false,
+      receiveShadow: false
     });
-
-    addDesk(12.4, -2.2, 4.5, 1.65);
-    block(12.4, 1.52, -2.55, 1.5, 1.15, 0.28, colors.purple);
-    block(12.4, 1.55, -2.72, 1.22, 0.86, 0.08, colors.blue, { emissive: colors.cyan, emissiveIntensity: 0.32 });
-    textPanel(12.4, 1.55, -2.77, 0.98, 0.56, ["ADA", "ENGINEERING"], "#F4FAFF");
-    block(12.4, 1.02, -1.88, 1.72, 0.12, 0.72, colors.deep);
+    addShelf(-15, -8.7, 2.2, 2.7);
+    block(-10, 0.88, -7.45, 5.4, 0.24, 1.8, colors.coral);
+    block(-11.88, 0.4, -7.45, 0.2, 0.82, 1.48, colors.deep);
+    block(-8.12, 0.4, -7.45, 0.2, 0.82, 1.48, colors.deep);
+    block(-10, 1.65, -8.15, 1.75, 1.3, 0.2, colors.purple);
+    block(-10, 1.66, -8.3, 1.48, 1.02, 0.08, colors.blue, {
+      emissive: colors.cyan,
+      emissiveIntensity: 0.45
+    });
+    textPanel(-10, 1.66, -8.36, 1.1, 0.67, ["ADA", "UNIVERSITY"]);
+    block(-10, 1.05, -7.35, 1.98, 0.12, 0.72, colors.deep);
     for (let row = 0; row < 2; row += 1) {
-      for (let key = 0; key < 8; key += 1) {
-        block(11.82 + key * 0.165, 1.1, -2.05 + row * 0.18, 0.095, 0.035, 0.08, key % 3 ? colors.cyan : colors.pink);
+      for (let key = 0; key < 9; key += 1) {
+        block(-10.77 + key * 0.19, 1.13, -7.55 + row * 0.18, 0.1, 0.035, 0.08, key % 3 ? colors.cyan : colors.pink);
       }
     }
-
-    block(10.7, 1.02, -2.0, 0.82, 0.1, 0.82, colors.purple);
-    const graduationCap = block(10.7, 1.1, -2.0, 0.9, 0.08, 0.9, colors.navy);
+    block(-12.35, 1.03, -7.1, 0.82, 0.08, 0.82, colors.purple);
+    const graduationCap = block(-12.35, 1.12, -7.1, 0.95, 0.1, 0.95, colors.navy);
     graduationCap.rotation.y = Math.PI / 4;
-    block(11.04, 1.04, -1.9, 0.07, 0.43, 0.07, colors.gold);
-    addBook(14.0, 1.02, -2.4, colors.green);
-    addBook(14.0, 1.24, -2.4, colors.coral);
-
-    const terminalMarker = marker("computer", 12.4, 2.15, -2.55, colors.lavender);
-    addInteractable("computer", "ADA university laptop and books", 12.4, -4.25, () => collectClue("computer"), {
-      marker: terminalMarker,
+    block(-12.02, 1.07, -7.02, 0.07, 0.42, 0.07, colors.gold);
+    addBook(-8.2, 1.02, -7.42, colors.green);
+    addBook(-8.2, 1.24, -7.42, colors.coral);
+    addDeskLamp(-8.45, -7.25, colors.cyan);
+    block(-10, 0.54, -5.38, 1.2, 1.05, 0.7, colors.purple);
+    block(-10, 1.15, -5.38, 1.32, 0.14, 0.76, colors.lavender);
+    addInteractable("computer", "ADA university laptop and books", -10, -3.75, () => collectClue("computer"), {
       dynamicLabel: () => (foundClues.has("computer") ? null : "ADA university laptop and books")
     });
-
-    addDesk(9.7, 5.2, 3, 1.2, colors.emerald);
-    block(9.7, 1.23, 5.2, 0.7, 0.42, 0.52, colors.pink);
-    block(9.7, 1.47, 5.2, 0.3, 0.08, 0.28, colors.gold);
-    block(15.7, 0.7, 6.7, 1.4, 1.4, 1.4, colors.purple);
+    pointLight(-10, 3.1, -6.2, colors.cyan, 1.55, 8);
   };
 
-  const buildSecretRoom = () => {
-    for (let x = -4; x <= 4; x += 2) {
-      block(x, 0.65, -21.15, 1.25, 1.3, 0.75, x % 4 ? colors.blue : colors.emerald);
-      block(x, 1.43, -21.15, 1.35, 0.16, 0.85, colors.purple);
-      block(x, 1.83, -21.15, 0.3, 0.35, 0.22, x % 4 ? colors.cyan : colors.gold, {
-        emissive: x % 4 ? colors.aqua : colors.gold,
-        emissiveIntensity: 0.38
-      });
-    }
-    block(-5.4, 1.35, -18.5, 1.5, 2.7, 1.15, colors.emerald);
-    block(-5.4, 2.2, -19.12, 1.28, 0.12, 0.08, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.6 });
-    block(-5.4, 1.55, -19.12, 1.28, 0.12, 0.08, colors.pink, { emissive: colors.pink, emissiveIntensity: 0.42 });
-    block(5.4, 1.35, -18.5, 1.5, 2.7, 1.15, colors.purple);
-    block(5.4, 2.2, -19.12, 1.28, 0.12, 0.08, colors.gold, { emissive: colors.gold, emissiveIntensity: 0.5 });
-    block(5.4, 1.55, -19.12, 1.28, 0.12, 0.08, colors.green, { emissive: colors.green, emissiveIntensity: 0.5 });
-    pointLight(-4.8, 3.25, -17, colors.cyan, 1.7, 9);
-    pointLight(4.8, 3.25, -17, colors.purple, 1.7, 9);
-
-    addDesk(0, -18.3, 3.6, 1.45, colors.green);
-    block(0, 1.75, -18.72, 1.65, 1.45, 0.3, colors.purple);
-    block(0, 1.76, -18.9, 1.39, 1.16, 0.08, colors.blue, { emissive: colors.cyan, emissiveIntensity: 0.3 });
-    textPanel(-0.27, 1.78, -18.96, 0.72, 0.57, ["AI", "SOCAR"]);
-    [
-      [-0.05, 2.1, colors.green],
-      [0.2, 1.91, colors.cyan],
-      [0.46, 2.1, colors.pink],
-      [0.2, 1.62, colors.gold]
-    ].forEach(([x, y, color]) => {
-      block(x, y, -18.98, 0.15, 0.15, 0.05, color, { emissive: color, emissiveIntensity: 0.6 });
+  const buildCareerStation = () => {
+    block(10, 0.035, -6.3, 12.2, 0.05, 7.1, colors.emerald, {
+      opacity: 0.2,
+      emissive: colors.aqua,
+      emissiveIntensity: 0.08,
+      castShadow: false,
+      receiveShadow: false
     });
-    block(0, 1.02, -17.48, 1.7, 0.12, 0.66, colors.lavender);
-    for (let key = 0; key < 7; key += 1) {
-      block(-0.51 + key * 0.17, 1.1, -17.64, 0.09, 0.035, 0.08, key % 2 ? colors.cyan : colors.gold);
+    addPlant(15.1, -8.6, colors.green);
+    block(8.1, 0.88, -7.55, 4.9, 0.24, 1.78, colors.light);
+    block(6.38, 0.4, -7.55, 0.18, 0.82, 1.5, colors.deep);
+    block(9.82, 0.4, -7.55, 0.18, 0.82, 1.5, colors.deep);
+    block(8.1, 1.64, -8.12, 1.72, 1.26, 0.2, colors.purple);
+    block(8.1, 1.65, -8.28, 1.46, 1.0, 0.08, colors.blue, {
+      emissive: colors.cyan,
+      emissiveIntensity: 0.46
+    });
+    textPanel(8.1, 1.65, -8.34, 1.1, 0.65, ["AI", "SOCAR"]);
+    block(8.1, 1.05, -7.4, 1.92, 0.12, 0.7, colors.deep);
+    for (let index = 0; index < 8; index += 1) {
+      block(7.46 + index * 0.18, 1.13, -7.6, 0.1, 0.035, 0.08, index % 2 ? colors.cyan : colors.gold);
     }
+    block(10.25, 0.38, -7.2, 0.5, 0.72, 0.5, colors.purple);
+    block(10.25, 0.8, -7.2, 0.65, 0.12, 0.65, colors.gold);
+    block(8.1, 0.55, -5.52, 1.35, 1.05, 0.68, colors.blue);
+    block(8.1, 1.16, -5.52, 1.46, 0.14, 0.76, colors.cyan);
 
-    block(3.95, 0.25, -15.1, 2.5, 0.5, 1.25, colors.emerald);
-    block(3.25, 1.0, -15.1, 0.2, 1.2, 0.2, colors.purple);
-    block(4.65, 1.0, -15.1, 0.2, 1.2, 0.2, colors.purple);
-    block(3.95, 1.62, -15.1, 1.85, 0.2, 0.22, colors.gold);
-    const pumpBeam = block(3.68, 2.05, -15.1, 2.55, 0.2, 0.3, colors.pink);
-    pumpBeam.rotation.z = -0.12;
-    block(2.48, 1.79, -15.1, 0.3, 0.78, 0.5, colors.coral);
-    block(2.48, 1.31, -15.1, 0.12, 0.7, 0.12, colors.gold);
-    cylinder(3.95, 1.64, -15.1, 0.2, 0.2, 0.2, colors.cyan, 8);
-
-    const futureMarker = marker("future", 0, 2.7, -18.5, colors.aqua);
-    addInteractable("future", "Inspect the AI and SOCAR workstation", 0, -20.4, () => collectClue("future"), {
-      marker: futureMarker,
+    block(13.3, 0.26, -6.35, 2.3, 0.48, 1.2, colors.emerald);
+    block(12.55, 0.94, -6.35, 0.2, 1.14, 0.2, colors.purple);
+    block(14.05, 0.94, -6.35, 0.2, 1.14, 0.2, colors.purple);
+    block(13.3, 1.58, -6.35, 1.88, 0.2, 0.24, colors.gold);
+    const pumpBeam = block(13.2, 2.02, -6.35, 2.32, 0.2, 0.28, colors.gold);
+    pumpBeam.rotation.z = -0.13;
+    block(12.11, 1.77, -6.35, 0.28, 0.72, 0.46, colors.coral);
+    block(12.11, 1.33, -6.35, 0.12, 0.66, 0.12, colors.gold);
+    cylinder(13.3, 1.61, -6.35, 0.2, 0.2, 0.2, colors.cyan, 8);
+    addInteractable("future", "Inspect the AI and SOCAR workstation", 10, -3.65, () => collectClue("future"), {
       dynamicLabel: () => (foundClues.has("future") ? null : "Inspect the AI and SOCAR workstation")
     });
+    pointLight(10, 3.1, -6.3, colors.aqua, 1.8, 9);
+  };
 
-    addDesk(0, -14.4, 3.4, 1.1, colors.blue);
-    block(0, 1.34, -14.4, 1.3, 0.7, 0.35, colors.pink);
-    for (let index = 0; index < 4; index += 1) {
-      block(-0.45 + index * 0.3, 1.42, -14.18, 0.12, 0.12, 0.06, index % 2 ? colors.cyan : colors.aqua, {
+  const buildWorld = () => {
+    scene.add(new THREE.HemisphereLight(0xc9e7ff, colors.deep, 2.5));
+    const keyLight = new THREE.DirectionalLight(0xe4f7ff, 3.1);
+    keyLight.position.set(-11, 25, -18);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.left = -24;
+    keyLight.shadow.camera.right = 24;
+    keyLight.shadow.camera.top = 20;
+    keyLight.shadow.camera.bottom = -20;
+    keyLight.shadow.bias = -0.00025;
+    keyLight.shadow.normalBias = 0.025;
+    scene.add(keyLight);
+
+    floor(0, 0, 34, 24, 0x102e4b, 0x16415f);
+    block(0, -0.44, 0, 34.8, 0.7, 24.8, colors.deep);
+    wallX(-17, -12, 12);
+    wallX(17, -12, 12);
+    wallZ(11.8, -17, 17);
+
+    [-11, 0, 11].forEach(addWindow);
+    block(-5.8, 1.25, 6.55, 0.46, 2.5, 7.3, colors.deep, { blocking: true });
+    block(-5.8, 2.55, 6.55, 0.55, 0.16, 7.5, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.62 });
+    block(5.8, 1.25, 6.55, 0.46, 2.5, 7.3, colors.deep, { blocking: true });
+    block(5.8, 2.55, 6.55, 0.55, 0.16, 7.5, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.62 });
+    const partitionZ = (z, startX, endX) => {
+      const length = endX - startX;
+      const center = (startX + endX) / 2;
+      block(center, 1.1, z, length, 2.2, 0.42, colors.deep, { blocking: true });
+      block(center, 2.25, z, length + 0.12, 0.15, 0.54, colors.cyan, {
         emissive: colors.aqua,
-        emissiveIntensity: 0.35
+        emissiveIntensity: 0.62
+      });
+    };
+    [[-17, -12.8], [-9.2, -1.7], [1.7, 9.2], [12.8, 17]].forEach(([start, end]) => partitionZ(1.5, start, end));
+    block(0, 1.08, -6.225, 0.46, 2.16, 7.95, colors.deep, { blocking: true });
+    block(0, 2.2, -6.225, 0.56, 0.15, 8.1, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.62 });
+    [[-17, -2.1], [2.1, 17]].forEach(([start, end]) => {
+      const length = end - start;
+      const center = (start + end) / 2;
+      block(center, 0.8, -11.8, length, 1.6, 0.42, colors.deep);
+      block(center, 1.64, -11.8, length + 0.12, 0.15, 0.54, colors.cyan, {
+        emissive: colors.aqua,
+        emissiveIntensity: 0.62
+      });
+    });
+
+    [-17, 17].forEach((x) => {
+      block(x, 4.45, 0, 0.5, 0.15, 22.8, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.58 });
+      block(x, 0.16, 0, 0.5, 0.22, 23.2, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.35 });
+    });
+    block(0, 4.45, 11.8, 33.6, 0.15, 0.5, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.58 });
+    block(0, 0.15, -11.8, 4.2, 0.2, 0.5, colors.aqua, { emissive: colors.aqua, emissiveIntensity: 0.8 });
+    for (let step = 0; step < 4; step += 1) {
+      block(0, -0.2 - step * 0.16, -12.5 - step * 0.58, 4.2, 0.18, 0.72, colors.cyan, {
+        emissive: colors.aqua,
+        emissiveIntensity: 0.55
       });
     }
+
+    pointLight(-11, 4.1, 6.2, colors.pink, 1.6, 10);
+    pointLight(0, 4.2, 6.2, colors.cyan, 1.8, 10);
+    pointLight(11, 4.1, 6.2, colors.gold, 1.7, 10);
+    pointLight(-10, 3.6, -6.3, colors.cyan, 1.55, 9);
+    pointLight(10, 3.6, -6.3, colors.aqua, 1.7, 9);
+
+    const buildMirroredStation = (builder) => {
+      activeSceneGroup = new THREE.Group();
+      activeSceneGroup.scale.x = -1;
+      scene.add(activeSceneGroup);
+      builder();
+      activeSceneGroup = null;
+    };
+
+    buildMirroredStation(buildPianoStation);
+    buildStudyStation();
+    buildMirroredStation(buildAchievementStation);
+    buildMirroredStation(buildUniversityStation);
+    buildMirroredStation(buildCareerStation);
+    buildParticles();
+    parts = buildPlayer();
   };
 
   const buildPlayer = () => {
@@ -615,7 +637,7 @@
     player.position.copy(playerPosition);
     player.scale.setScalar(1.25);
     scene.add(player);
-    camera.position.set(0, 40, -37.5);
+    camera.position.set(0, 35, -50);
     camera.lookAt(0, 0, 0);
     const body = new THREE.Group();
     player.add(body);
@@ -715,65 +737,6 @@
       });
       particles.push({ cube, y, phase: index * 0.7, drift: 0.09 + (index % 5) * 0.015 });
     }
-  };
-
-  const buildWorld = () => {
-    scene.add(new THREE.HemisphereLight(0xb8ccda, colors.deep, 2.15));
-    const keyLight = new THREE.DirectionalLight(0xe4f7ff, 2.2);
-    keyLight.position.set(-8, 24, 15);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.left = -30;
-    keyLight.shadow.camera.right = 30;
-    keyLight.shadow.camera.top = 28;
-    keyLight.shadow.camera.bottom = -28;
-    keyLight.shadow.bias = -0.00025;
-    keyLight.shadow.normalBias = 0.025;
-    scene.add(keyLight);
-
-    floor(-12, 0, 12, 24, 0x0a2137, 0x10324e);
-    floor(0, 0, 12, 24, 0x0b243b, 0x10324e);
-    floor(12, 0, 12, 24, 0x0b263e, 0x123752);
-    floor(0, -17, 12, 10, 0x0a263f, 0x10405a);
-
-    wallX(-18, -23, 12);
-    wallX(18, -23, 12);
-    wallZ(12, -18, 18);
-    wallZ(-23, -18, 18);
-    wallX(-6, -12, -2);
-    wallX(-6, 2, 12);
-    wallX(6, -12, -2);
-    wallX(6, 2, 12);
-    wallZ(-12, -6, -1.8);
-    wallZ(-12, 1.8, 6);
-
-    [-18, -6, 6, 18].forEach((x) => [-12, 12].forEach((z) => addPillar(x, z)));
-    [-12, 12].forEach((z) => addPillar(-6, z));
-    [-12, 12].forEach((z) => addPillar(6, z));
-
-    block(-11, 4.54, 0, 0.45, 0.11, 11, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.52 });
-    block(11, 4.54, 0, 0.45, 0.11, 11, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.52 });
-    block(0, 4.54, 2, 0.45, 0.11, 9, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.52 });
-    block(0, 4.54, -18, 0.45, 0.11, 7, colors.cyan, { emissive: colors.aqua, emissiveIntensity: 0.52 });
-
-    createDoor(-6, 0, "x", 3.6);
-    createDoor(6, 0, "x", 3.6);
-    createDoor(0, -12, "z", 3.6);
-    block(-6, 0.11, 0, 3.5, 0.13, 3.5, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.19 });
-    block(6, 0.11, 0, 3.5, 0.13, 3.5, colors.mid, { emissive: colors.cyan, emissiveIntensity: 0.19 });
-    block(0, 0.11, -12, 3.5, 0.13, 3.5, colors.mid, { emissive: colors.aqua, emissiveIntensity: 0.14 });
-
-    pointLight(-12, 3.4, -2, colors.cyan, 3.2, 12);
-    pointLight(0, 3.4, 1, colors.aqua, 3.5, 13);
-    pointLight(12, 3.5, -2, colors.cyan, 3.4, 13);
-    pointLight(0, 3.3, -18, colors.aqua, 3.2, 12);
-    buildLibrary();
-    buildHeadquarters();
-    buildComputerRoom();
-    buildSecretRoom();
-
-    buildParticles();
-    parts = buildPlayer();
   };
 
   const showMessage = (text, duration = 2600) => {
@@ -920,7 +883,7 @@
     });
     clueCount.textContent = String(foundClues.size);
     notebookCount.textContent = String(foundClues.size);
-    element(".clue-counter").setAttribute("aria-label", `${foundClues.size} of 5 clues found`);
+    element(".clue-counter").setAttribute("aria-label", `${foundClues.size} of 5 clues discovered`);
     notebookToggle.textContent = `▤ NOTEBOOK ${foundClues.size}/5`;
   };
 
@@ -945,29 +908,48 @@
       return;
     }
     foundClues.add(id);
-    const clueMarker = clueMarkers.get(id);
-    if (clueMarker) {
-      clueMarker.visible = false;
-    }
     updateNotebook();
     playEffect("collect");
     animateInteraction();
-    showMessage(`${clue.title} added to your notebook.`);
-    setNotebookOpen(true);
-    if (foundClues.size === clues.length) {
-      gamePhase = "solved";
-      gameStarted = false;
-      heldKeys.clear();
-      element("[data-solved-screen]").hidden = false;
-      notebook.hidden = true;
-      notebookOpen = false;
-      notebookToggle.setAttribute("aria-expanded", "false");
-      gameState.textContent = "CASE SOLVED";
-      playEffect("solve");
-    }
+    activeClue = clue;
+    viewedClues.add(clue.id);
+    clueIndex.textContent = `CLUE ${clues.indexOf(clue) + 1} OF ${clues.length} · ${foundClues.size}/${clues.length} DISCOVERED`;
+    clueTitle.textContent = clue.title;
+    clueDescription.textContent = clue.description;
+    clueScreen.hidden = false;
+    notebookToggle.disabled = true;
+    heldKeys.clear();
+    element("[data-clue-close]").focus({ preventScroll: true });
   };
 
-  const blockedByUi = () => notebookOpen || gamePhase === "solved";
+  const completeMission = () => {
+    gamePhase = "solved";
+    gameStarted = false;
+    heldKeys.clear();
+    solvedScreen.hidden = false;
+    notebook.hidden = true;
+    notebookOpen = false;
+    notebookToggle.setAttribute("aria-expanded", "false");
+    gameState.textContent = "MISSION COMPLETED";
+    playEffect("solve");
+  };
+
+  const closeCluePanel = () => {
+    if (!activeClue) {
+      return;
+    }
+    activeClue = null;
+    clueScreen.hidden = true;
+    notebookToggle.disabled = false;
+    if (foundClues.size === clues.length && viewedClues.size === clues.length) {
+      completeMission();
+      element("[data-explore-again]").focus({ preventScroll: true });
+      return;
+    }
+    element("[data-touch-interact]").focus({ preventScroll: true });
+  };
+
+  const blockedByUi = () => notebookOpen || activeClue !== null || gamePhase === "solved";
 
   const jump = () => {
     if (gameStarted && !blockedByUi() && jumpHeight === 0) {
@@ -1109,16 +1091,19 @@
   };
 
   const regionName = () => {
-    if (playerPosition.z < -12.25) {
-      return "SECRET INVESTIGATION ROOM";
+    if (playerPosition.z > 1.5) {
+      if (playerPosition.x < -5.8) {
+        return "ACHIEVEMENT GALLERY";
+      }
+      if (playerPosition.x > 5.8) {
+        return "PIANO ROOM";
+      }
+      return "STUDY AREA";
     }
-    if (playerPosition.x < -6.25) {
-      return "VOXEL LIBRARY";
+    if (playerPosition.z < -2.25) {
+      return playerPosition.x < 0 ? "FUTURE CAREER" : "UNIVERSITY LIFE";
     }
-    if (playerPosition.x > 6.25) {
-      return "COMPUTER ROOM";
-    }
-    return "DETECTIVE HEADQUARTERS";
+    return "INVESTIGATION HUB";
   };
 
   const resize = () => {
@@ -1126,7 +1111,7 @@
     const height = Math.max(1, worldHost.clientHeight);
     renderer.setSize(width, height, false);
     const aspect = width / height;
-    const viewHeight = Math.max(42, 40 / aspect);
+    const viewHeight = Math.max(22, 34 / aspect);
     camera.left = -viewHeight * aspect / 2;
     camera.right = viewHeight * aspect / 2;
     camera.top = viewHeight / 2;
@@ -1144,14 +1129,6 @@
       particle.cube.position.y = particle.y + (reducedMotion ? 0 : Math.sin(elapsed * 0.55 + particle.phase) * particle.drift);
       if (!reducedMotion) {
         particle.cube.rotation.y += delta * 0.22;
-      }
-    });
-    clueMarkers.forEach((item) => {
-      if (item.visible) {
-        item.position.y = item.userData.baseY + (reducedMotion ? 0 : Math.sin(elapsed * 2.2 + item.position.x) * 0.09);
-        if (!reducedMotion) {
-          item.rotation.y += delta * 0.7;
-        }
       }
     });
     locationName.textContent = regionName();
@@ -1190,23 +1167,24 @@
     gameStarted = false;
     heldKeys.clear();
     foundClues.clear();
+    viewedClues.clear();
+    activeClue = null;
     jumpHeight = 0;
     jumpVelocity = 0;
     notebookOpen = false;
     notebook.hidden = true;
+    clueScreen.hidden = true;
     notebookToggle.hidden = true;
+    notebookToggle.disabled = false;
     notebookToggle.setAttribute("aria-expanded", "false");
     solvedScreen.hidden = true;
     missionScreen.hidden = true;
     journeyScreen.hidden = false;
     mobileControls.hidden = true;
     gameState.textContent = "AWAITING INVESTIGATOR";
-    playerPosition.set(0, 0, 7.4);
+    playerPosition.set(0, 0, 0);
     player.position.copy(playerPosition);
     player.rotation.set(0, 0, 0);
-    clueMarkers.forEach((item) => {
-      item.visible = true;
-    });
     updateNotebook();
   };
 
@@ -1247,7 +1225,9 @@
         return;
       }
       if (key === "escape") {
-        if (notebookOpen) {
+        if (activeClue) {
+          closeCluePanel();
+        } else if (notebookOpen) {
           setNotebookOpen(false);
           notebookToggle.focus({ preventScroll: true });
         }
@@ -1287,6 +1267,9 @@
     });
     element("[data-touch-interact]").addEventListener("click", interact);
     element("[data-jump]").addEventListener("click", jump);
+    clueScreen.querySelectorAll("[data-clue-close]").forEach((button) => {
+      button.addEventListener("click", closeCluePanel);
+    });
   };
 
   buildWorld();
