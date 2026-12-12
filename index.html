@@ -3,35 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A personal portfolio website.">
-  <title>Home | Your Name</title>
+  <meta name="description" content="Duyghu's personal portfolio: computer engineering, AI, and technology.">
+  <meta name="theme-color" content="#06182B">
+  <title>Home | Duyghu</title>
   <link rel="stylesheet" href="css/style.css">
   <script src="js/main.js" defer></script>
 </head>
-<body>
-  <header class="site-header">
-    <nav class="navigation" aria-label="Main navigation">
-      <a class="brand" href="index.html">Your Name</a>
-      <ul class="navigation-links">
+<body class="home-page">
+  <header class="home-header">
+    <nav class="home-navigation" aria-label="Main navigation">
+      <a class="home-brand" href="index.html" aria-label="Duyghu home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m8 5-7 7 7 7M16 5l7 7-7 7M14 3l-4 18"></path>
+        </svg>
+        <span>Duyghu</span>
+      </a>
+      <ul class="home-navigation-links">
         <li><a href="index.html" aria-current="page">Home</a></li>
         <li><a href="about.html">About</a></li>
         <li><a href="projects.html">Projects</a></li>
       </ul>
+      <a class="github-link" href="https://github.com/duyghuesgerzade" target="_blank" rel="noopener noreferrer" aria-label="Visit Duyghu on GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.08c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.72 1.15 1.72 1.15 1 .1.75 2.67 4.1 1.88.1-.73.39-1.23.7-1.52-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.05-1.14 3.05-1.14.61 1.53.23 2.67.11 2.95.71.78 1.15 1.77 1.15 2.99 0 4.29-2.61 5.24-5.1 5.52.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"></path>
+        </svg>
+      </a>
     </nav>
   </header>
 
-  <main class="page-content">
-    <section class="intro">
-      <p class="eyebrow">Welcome to my portfolio</p>
-      <h1>Hello, I'm Your Name.</h1>
-      <p class="intro-text">I'm a [your role or area of study] who enjoys [what you enjoy doing]. This is a place to share a little about me and the work I create.</p>
-      <a class="button" href="projects.html">Explore my projects</a>
+  <main class="home-main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="hero-greeting hero-reveal" style="--reveal-delay: 0.15s">Hello, I'm</p>
+        <h1 id="hero-title" class="hero-title hero-reveal" style="--reveal-delay: 0.65s">Duyghu!</h1>
+        <p class="hero-role hero-reveal" style="--reveal-delay: 1.15s">Computer Engineering Student <span aria-hidden="true">|</span> Future AI Manager</p>
+        <h2 class="welcome-heading hero-reveal" style="--reveal-delay: 1.6s">Welcome to my personal portfolio!</h2>
+        <div class="hero-description">
+          <p class="hero-reveal" style="--reveal-delay: 1.9s">I am Duyghu, a Computer Engineering student at ADA University.</p>
+          <p class="hero-reveal" style="--reveal-delay: 2.15s">I am interested in technology, artificial intelligence and innovation.</p>
+          <p class="hero-reveal" style="--reveal-delay: 2.4s">I enjoy learning new things, exploring creative ideas and developing my skills.</p>
+          <p class="hero-reveal description-last" style="--reveal-delay: 2.65s">This website is a place where I share my background, interests and projects.</p>
+        </div>
+        <div class="hero-actions hero-reveal" style="--reveal-delay: 3.05s">
+          <a class="home-button home-button-primary" href="projects.html">
+            Explore My Projects
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg>
+          </a>
+          <a class="home-button home-button-secondary" href="about.html">Discover More About Me</a>
+        </div>
+      </div>
+
+      <div class="hero-visual" data-profile-visual>
+        <div class="portrait-orbit portrait-orbit-one" aria-hidden="true"></div>
+        <div class="portrait-orbit portrait-orbit-two" aria-hidden="true"></div>
+        <span class="decorative-dot decorative-dot-one" aria-hidden="true"></span>
+        <span class="decorative-dot decorative-dot-two" aria-hidden="true"></span>
+        <figure class="portrait-frame" data-portrait-frame>
+          <img class="portrait-image" src="images/profile.jpg" alt="Portrait of Duyghu" data-profile-photo>
+        </figure>
+        <span class="visual-caption" aria-hidden="true"><span></span> Curious by nature. Building for the future.</span>
+      </div>
+    </section>
+
+    <section class="info-cards" aria-label="A few things about me">
+      <article class="info-card" data-reveal-card>
+        <div class="info-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="m3 12 13-7 13 7-13 7L3 12Z"></path><path d="M9 16v6c4.2 3.4 9.8 3.4 14 0v-6M29 12v9"></path></svg>
+        </div>
+        <div><h2>Education</h2><p>ADA University</p></div>
+        <span class="card-index" aria-hidden="true">01</span>
+      </article>
+      <article class="info-card" data-reveal-card>
+        <div class="info-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="m11 7-8 9 8 9M21 7l8 9-8 9M19 4l-6 24"></path></svg>
+        </div>
+        <div><h2>Major</h2><p>Computer Engineering</p></div>
+        <span class="card-index" aria-hidden="true">02</span>
+      </article>
+      <article class="info-card" data-reveal-card>
+        <div class="info-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M16 4a9 9 0 0 0-5.5 16.1V24h11v-3.9A9 9 0 0 0 16 4Z"></path><path d="M12 28h8m-7-8h6M16 1v2m-11 3 2 2m20-2-2 2M2 15h3m22 0h3m-6.5-7.5-2 2m-11 0-2-2"></path></svg>
+        </div>
+        <div><h2>Interests</h2><p>AI &amp; Technology</p></div>
+        <span class="card-index" aria-hidden="true">03</span>
+      </article>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <p>&copy; <span data-current-year></span> Your Name. All rights reserved.</p>
-    <p>Made with HTML, CSS, and JavaScript.</p>
+  <footer class="home-footer">
+    <p>&copy; <span data-current-year></span> Duyghu. Made with curiosity.</p>
+    <a href="https://github.com/duyghuesgerzade" target="_blank" rel="noopener noreferrer">Find me on GitHub <span aria-hidden="true">↗</span></a>
   </footer>
 </body>
 </html>
